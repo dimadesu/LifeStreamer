@@ -32,6 +32,7 @@ There are more features available in [LifeStreamerV2](https://github.com/dimades
   - Stabilisation: OIS/EIS/OFF.
   - Noise reduction.
 - Force video sources to render at 60 fps and more.
+- Adds built-in RTMP / SRT server (MediaMTX).
 
 ## LifeStreamer sources
 
