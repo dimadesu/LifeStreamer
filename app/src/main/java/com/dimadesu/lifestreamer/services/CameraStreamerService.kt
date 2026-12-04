@@ -193,8 +193,6 @@ class CameraStreamerService : StreamerService<ISingleStreamer>(
     // Whether audio passthrough (monitoring) is currently running on the service
     private val _isPassthroughRunning = MutableStateFlow(false)
     val isPassthroughRunning = _isPassthroughRunning.asStateFlow()
-    // Flow used to request BLUETOOTH_CONNECT permission from the UI when needed
-    private val bluetoothConnectPermissionRequest = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(replay = 0)
     // Bluetooth audio manager - handles all BT/SCO orchestration
     private val bluetoothAudioManager by lazy { 
         com.dimadesu.lifestreamer.audio.BluetoothAudioManager(this, serviceScope) 
@@ -1598,8 +1596,6 @@ class CameraStreamerService : StreamerService<ISingleStreamer>(
         // to keep the service API surface minimal. Bound clients can call
         // `getService()` and control passthrough via the returned service instance
         // when they hold a direct reference.
-        // Expose a flow that will request BLUETOOTH_CONNECT permission from the UI
-        fun bluetoothConnectPermissionRequests() = this@CameraStreamerService.bluetoothConnectPermissionRequest.asSharedFlow()
         // Expose SCO state flow for UI (delegated to BluetoothAudioManager)
         fun scoStateFlow() = this@CameraStreamerService.bluetoothAudioManager.scoStateFlow
         // Allow bound clients to enable/disable Bluetooth mic policy at runtime

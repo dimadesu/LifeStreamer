@@ -191,9 +191,6 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
     // SCO negotiation state exposed to UI
     private val _scoStateLiveData = MutableLiveData<String>(null)
     val scoStateLiveData: LiveData<String> get() = _scoStateLiveData
-    // LiveData event to notify UI to request BLUETOOTH_CONNECT permission
-    private val _bluetoothConnectRequestLiveData = MutableLiveData<Unit?>(null)
-    val bluetoothConnectRequestLiveData: LiveData<Unit?> get() = _bluetoothConnectRequestLiveData
     
     // Audio level monitoring
     private val _audioLevelFlow = MutableStateFlow(com.dimadesu.lifestreamer.audio.AudioLevel.SILENT)
@@ -314,10 +311,6 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
             }
         }
     }
-
-    fun clearBluetoothConnectRequest() {
-        _bluetoothConnectRequestLiveData.postValue(null)
-    }
     
     // Remember last used camera ID when switching to RTMP/bitmap sources
     private var lastUsedCameraId: String? = null
@@ -413,20 +406,6 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
     val showBluetoothToggle: LiveData<Boolean> get() = _showBluetoothToggle
 
     fun setUseBluetoothMic(enabled: Boolean) {
-        // If enabling BT, check permission first (Android 12+)
-        if (enabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-            val granted = androidx.core.content.ContextCompat.checkSelfPermission(
-                application, 
-                android.Manifest.permission.BLUETOOTH_CONNECT
-            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                // Request permission via LiveData - UI will observe and show dialog
-                _bluetoothConnectRequestLiveData.postValue(Unit)
-                // Don't enable toggle until permission is granted
-                return
-            }
-        }
-        
         // Mutual exclusivity: enabling BT mic turns off SYS AUDIO
         val sysAudioWasOn = enabled && _useSystemAudioForCamera
         if (sysAudioWasOn) {
@@ -1445,17 +1424,6 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                                         }
                                     } catch (_: Throwable) {}
                                 }
-                            }
-                            // Collect BLUETOOTH_CONNECT permission requests from service
-                            try {
-                                val permFlow = binder.bluetoothConnectPermissionRequests()
-                                viewModelScope.launch {
-                                    permFlow.collect {
-                                        try { _bluetoothConnectRequestLiveData.postValue(Unit) } catch (_: Throwable) {}
-                                    }
-                                }
-                            } catch (t: Throwable) {
-                                Log.w(TAG, "Failed to collect BLUETOOTH_CONNECT requests: ${t.message}")
                             }
                         } catch (t: Throwable) {
                             Log.w(TAG, "Failed to collect SCO state flow from service: ${t.message}")
