@@ -4840,54 +4840,63 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                     else -> "UNKNOWN"
                 }
 
-                // Get actual system audio source from AudioManager (what HAL is really using)
-                val actualSystemSource = try {
-                    val audioManager = application.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
-                    val configs = audioManager.activeRecordingConfigurations
-                    
-                    if (configs.isNotEmpty()) {
-                        // Find our app's recording session
-                        val ourConfig = configs.firstOrNull { config ->
-                            // Match by our client's attributes if possible
-                            true // For now, use the first active recording (should be our app)
-                        }
-                        
-                        ourConfig?.let { config ->
-                            val clientSource = config.clientAudioSource
-                            val actualSource = config.audioSource
-                            
-                            val clientName = getAudioSourceName(clientSource)
-                            val actualName = getAudioSourceName(actualSource)
-                            
-                            if (clientSource != actualSource) {
-                                "Requested: $clientName → Actual: $actualName"
-                            } else {
-                                actualName
-                            }
-                        }
-                    } else {
-                        null
-                    }
+                val audioManager = application.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+                val configs = try {
+                    audioManager.activeRecordingConfigurations
                 } catch (e: Exception) {
-                    Log.w(TAG, "Failed to get actual audio source: ${e.message}")
-                    null
+                    Log.w(TAG, "Failed to get active recording configurations: ${e.message}")
+                    emptyList()
+                }
+                val activeSessionId = when (audioSource) {
+                    is com.dimadesu.lifestreamer.audio.BluetoothAudioSource -> audioSource.getAudioSessionId()
+                    is com.dimadesu.lifestreamer.audio.MicrophoneAudioSource -> audioSource.getAudioSessionId()
+                    else -> null
+                }
+                val ourConfig = if (activeSessionId != null) {
+                    configs.firstOrNull { it.clientAudioSessionId == activeSessionId } ?: configs.firstOrNull()
+                } else {
+                    configs.firstOrNull()
                 }
 
+                // Get actual system audio source from AudioManager (what HAL is really using)
+                val actualSystemSource = ourConfig?.let { config ->
+                    val clientSource = config.clientAudioSource
+                    val actualSource = config.audioSource
+
+                    val clientName = getAudioSourceName(clientSource)
+                    val actualName = getAudioSourceName(actualSource)
+
+                    if (clientSource != actualSource) {
+                        "Requested: $clientName → Actual: $actualName"
+                    } else {
+                        actualName
+                    }
+                }
+
+                // Resolve live routed hardware input device
+                val routedDeviceInfo: android.media.AudioDeviceInfo? = when (audioSource) {
+                    is com.dimadesu.lifestreamer.audio.BluetoothAudioSource -> audioSource.getRoutedDevice()
+                    is com.dimadesu.lifestreamer.audio.MicrophoneAudioSource -> audioSource.getRoutedDevice()
+                    else -> null
+                } ?: try { ourConfig?.audioDevice } catch (_: Throwable) { null }
+                val routedDeviceDisplay = routedDeviceInfo?.let { formatAudioDevice(it) }
+
                 // Query for audio effects (NS, AEC, AGC) and actual audio format from system
-                val systemAudioInfo = try {
-                    val audioManager = application.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
-                    val configs = audioManager.activeRecordingConfigurations
-                    
-                    if (configs.isNotEmpty()) {
-                        // Use first active recording config (should be our app's session)
-                        val ourConfig = configs.first()
-                        
-                        // Get actual audio format from system
+                var hasNS: Boolean? = null
+                var hasAEC: Boolean? = null
+                var hasAGC: Boolean? = null
+                var actualSampleRate: Int? = null
+                var actualChannelMask: Int? = null
+                var actualFormat: Int? = null
+                var hasActiveRecording = false
+
+                if (ourConfig != null) {
+                    try {
                         val systemFormat = ourConfig.format
-                        val systemSampleRate = systemFormat.sampleRate
-                        val systemChannelMask = systemFormat.channelMask
-                        val systemEncoding = systemFormat.encoding
-                        
+                        actualSampleRate = systemFormat.sampleRate
+                        actualChannelMask = systemFormat.channelMask
+                        actualFormat = systemFormat.encoding
+
                         // Check both clientEffects (requested) and effects (actual)
                         // Try effects first (what's actually running), fall back to clientEffects if not available
                         val effectsToCheck = try {
@@ -4895,27 +4904,19 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                         } catch (e: Exception) {
                             ourConfig.clientEffects
                         }
-                        
-                        val ns = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_NS }
-                        val aec = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_AEC }
-                        val agc = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_AGC }
-                        
-                        Log.d(TAG, "Audio config from system: SR=$systemSampleRate, CH=$systemChannelMask, FMT=$systemEncoding, Effects: NS=$ns, AEC=$aec, AGC=$agc (from ${effectsToCheck.size} effects)")
-                        
-                        Triple(ns, aec, agc) to Triple(systemSampleRate, systemChannelMask, systemEncoding) to true
-                    } else {
-                        Log.d(TAG, "No active recording configurations found")
-                        Triple<Boolean?, Boolean?, Boolean?>(null, null, null) to Triple<Int?, Int?, Int?>(null, null, null) to false
+
+                        hasNS = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_NS }
+                        hasAEC = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_AEC }
+                        hasAGC = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_AGC }
+                        hasActiveRecording = true
+
+                        Log.d(TAG, "Audio config from system: SR=$actualSampleRate, CH=$actualChannelMask, FMT=$actualFormat, Routed=$routedDeviceDisplay, Effects: NS=$hasNS, AEC=$hasAEC, AGC=$hasAGC (from ${effectsToCheck.size} effects)")
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Failed to get audio effects and format: ${e.message}")
                     }
-                } catch (e: Exception) {
-                    Log.w(TAG, "Failed to get audio effects and format: ${e.message}")
-                    Triple<Boolean?, Boolean?, Boolean?>(null, null, null) to Triple<Int?, Int?, Int?>(null, null, null) to false
+                } else {
+                    Log.d(TAG, "No active recording configurations found")
                 }
-                
-                val (effectsAndFormat, hasActiveRecording) = systemAudioInfo
-                val (effects, format) = effectsAndFormat
-                val (hasNS, hasAEC, hasAGC) = effects
-                val (actualSampleRate, actualChannelMask, actualFormat) = format
 
                 val debugInfo = com.dimadesu.lifestreamer.models.AudioDebugInfo(
                     audioSource = audioSourceType,
@@ -4926,7 +4927,8 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                     noiseSuppression = hasNS,
                     acousticEchoCanceler = hasAEC,
                     automaticGainControl = hasAGC,
-                    hasActiveRecording = hasActiveRecording
+                    hasActiveRecording = hasActiveRecording,
+                    routedDevice = routedDeviceDisplay
                 )
 
                 _audioDebugInfoLiveData.postValue(debugInfo)
@@ -4975,6 +4977,25 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
 
     companion object {
         private const val TAG = "PreviewViewModel"
+
+        private fun formatAudioDevice(device: android.media.AudioDeviceInfo): String {
+            val typeLabel = when (device.type) {
+                android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "BT SCO"
+                android.media.AudioDeviceInfo.TYPE_BLE_HEADSET -> "BT LE"
+                android.media.AudioDeviceInfo.TYPE_USB_DEVICE,
+                android.media.AudioDeviceInfo.TYPE_USB_HEADSET,
+                android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY -> "USB"
+                android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired"
+                android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC -> "Built-in"
+                else -> "Type ${device.type}"
+            }
+            val name = try { device.productName?.toString()?.trim() } catch (_: Throwable) { null }
+            return if (!name.isNullOrEmpty() && !name.equals(typeLabel, ignoreCase = true)) {
+                "$name ($typeLabel)"
+            } else {
+                typeLabel
+            }
+        }
         
         /**
          * Helper to convert audio source int to readable name
