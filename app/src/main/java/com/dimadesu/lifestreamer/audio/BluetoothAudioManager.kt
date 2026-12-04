@@ -431,6 +431,42 @@ class BluetoothAudioManager internal constructor(
     }
 
     /**
+     * Recreate the active [BluetoothAudioSource] (e.g. after the user changes
+     * `audioSourceType` in the audio drawer) while keeping SCO intact and
+     * re-attaching routing-change monitoring to the replacement source.
+     *
+     * @return true if an active [BluetoothAudioSource] was recreated, false otherwise
+     */
+    suspend fun recreateBluetoothAudioSourceIfActive(streamerInstance: ISingleStreamer?): Boolean {
+        if (!BluetoothAudioConfig.isEnabled() || streamerInstance == null) return false
+
+        return scoMutex.withLock {
+            if (!BluetoothAudioConfig.isEnabled()) return@withLock false
+
+            val audioStreamer = streamerInstance as? IWithAudioSource ?: return@withLock false
+            val currentSource = audioStreamer.audioInput.sourceFlow.value
+            if (isNonMicAudioSource(currentSource) || currentSource !is BluetoothAudioSource) {
+                return@withLock false
+            }
+
+            try {
+                audioStreamer.setAudioSource(
+                    BluetoothAudioSourceFactory(
+                        BluetoothAudioConfig.getPreferredDevice(),
+                        forceRecreate = true
+                    )
+                )
+                attachSourceRoutingMonitor(streamerInstance)
+                Log.i(TAG, "Recreated active BluetoothAudioSource with updated audio source settings")
+                true
+            } catch (t: Throwable) {
+                Log.w(TAG, "Failed to recreate active BluetoothAudioSource: ${t.message}")
+                false
+            }
+        }
+    }
+
+    /**
      * Check whether Bluetooth SCO / communication routing is currently active.
      */
     fun isScoActive(): Boolean = scoOrchestrator.isScoActive()

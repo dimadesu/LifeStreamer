@@ -1636,6 +1636,23 @@ class CameraStreamerService : StreamerService<ISingleStreamer>(
     }
 
     /**
+     * Recreate an active [BluetoothAudioSource] (e.g. when audio source type settings change
+     * while Bluetooth mic is active) while preserving SCO and routing monitors.
+     */
+    suspend fun recreateBluetoothAudioSourceIfActive(): Boolean {
+        return bluetoothAudioManager.recreateBluetoothAudioSourceIfActive(streamer)
+    }
+
+    /**
+     * Restart audio passthrough if it is currently active or starting, preserving Bluetooth SCO state.
+     */
+    fun restartAudioPassthroughIfRunning() {
+        if (isPassthroughActiveOrStarting()) {
+            restartPassthrough(com.dimadesu.lifestreamer.audio.BluetoothAudioConfig.isEnabled())
+        }
+    }
+
+    /**
      * Apply Bluetooth mic policy at runtime.
      * Delegates to BluetoothAudioManager for all orchestration.
      * If audio passthrough is running, restarts it to switch audio source.
