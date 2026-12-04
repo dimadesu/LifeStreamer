@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+  <!-- Matches any UVC camera or capture card (Android and UVCAndroid match class 14 against
+       interface descriptors too, so Class 239 / Subclass 2 composite IAD cameras still match) -->
   <usb-device class="14" />
-  <usb-device class="239" subclass="2" />
 </resources>
