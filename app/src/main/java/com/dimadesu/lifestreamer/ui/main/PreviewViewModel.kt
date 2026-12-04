@@ -191,9 +191,6 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
     // SCO negotiation state exposed to UI
     private val _scoStateLiveData = MutableLiveData<String>(null)
     val scoStateLiveData: LiveData<String> get() = _scoStateLiveData
-    // LiveData event to notify UI to request BLUETOOTH_CONNECT permission
-    private val _bluetoothConnectRequestLiveData = MutableLiveData<Unit?>(null)
-    val bluetoothConnectRequestLiveData: LiveData<Unit?> get() = _bluetoothConnectRequestLiveData
     
     // Audio level monitoring
     private val _audioLevelFlow = MutableStateFlow(com.dimadesu.lifestreamer.audio.AudioLevel.SILENT)
@@ -314,10 +311,6 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
             }
         }
     }
-
-    fun clearBluetoothConnectRequest() {
-        _bluetoothConnectRequestLiveData.postValue(null)
-    }
     
     // Remember last used camera ID when switching to RTMP/bitmap sources
     private var lastUsedCameraId: String? = null
@@ -413,20 +406,6 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
     val showBluetoothToggle: LiveData<Boolean> get() = _showBluetoothToggle
 
     fun setUseBluetoothMic(enabled: Boolean) {
-        // If enabling BT, check permission first (Android 12+)
-        if (enabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-            val granted = androidx.core.content.ContextCompat.checkSelfPermission(
-                application, 
-                android.Manifest.permission.BLUETOOTH_CONNECT
-            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                // Request permission via LiveData - UI will observe and show dialog
-                _bluetoothConnectRequestLiveData.postValue(Unit)
-                // Don't enable toggle until permission is granted
-                return
-            }
-        }
-        
         // Mutual exclusivity: enabling BT mic turns off SYS AUDIO
         val sysAudioWasOn = enabled && _useSystemAudioForCamera
         if (sysAudioWasOn) {
@@ -1264,9 +1243,19 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                 currentStreamer.setAudioSource(com.dimadesu.lifestreamer.audio.ConditionalAudioSourceFactory())
             }
         } else {
-            // Camera source, UVC source, or UVC bitmap fallback — use mic (BT-aware)
-            Log.i(TAG, "Camera/UVC video detected, using ConditionalAudioSourceFactory (BT-aware)")
-            currentStreamer.setAudioSource(com.dimadesu.lifestreamer.audio.ConditionalAudioSourceFactory())
+            // Camera source, Screen source (without SYS AUDIO), UVC source, or UVC bitmap fallback — use mic (BT-aware).
+            // If BT mic is enabled and BluetoothAudioSource is already active, keep it in place instead of
+            // forcing ConditionalAudioSourceFactory() (which unconditionally replaces BluetoothAudioSource
+            // with MicrophoneSource, briefly flashing "Microphone" in the UI and restarting capture).
+            val currentAudioSource = currentStreamer.audioInput.sourceFlow.value
+            val btEnabled = com.dimadesu.lifestreamer.audio.BluetoothAudioConfig.isEnabled()
+            if (btEnabled && currentAudioSource is com.dimadesu.lifestreamer.audio.BluetoothAudioSource) {
+                Log.i(TAG, "Mic-based video detected with BluetoothAudioSource already active - preserving BT audio source")
+                service?.triggerBluetoothMicActivation()
+            } else {
+                Log.i(TAG, "Camera/Screen/UVC video detected, using ConditionalAudioSourceFactory (BT-aware)")
+                currentStreamer.setAudioSource(com.dimadesu.lifestreamer.audio.ConditionalAudioSourceFactory())
+            }
         }
     }
 
@@ -1421,6 +1410,20 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                         } catch (t: Throwable) {
                             Log.w(TAG, "Failed to collect isMuted flow from service: ${t.message}")
                         }
+                        // Sync Bluetooth mic toggle with authoritative config (handles background SCO drops
+                        // while UI was unbound and guards against transient StateFlow conflation)
+                        try {
+                            _useBluetoothMic.postValue(com.dimadesu.lifestreamer.audio.BluetoothAudioConfig.isEnabled())
+                            viewModelScope.launch {
+                                com.dimadesu.lifestreamer.audio.BluetoothAudioConfig.isEnabledFlow.collect { enabled ->
+                                    if (_useBluetoothMic.value != enabled) {
+                                        _useBluetoothMic.postValue(enabled)
+                                    }
+                                }
+                            }
+                        } catch (t: Throwable) {
+                            Log.w(TAG, "Failed to collect BluetoothAudioConfig state: ${t.message}")
+                        }
                         // Collect SCO state flow if provided by binder
                         try {
                             val scoFlow = binder.scoStateFlow()
@@ -1428,34 +1431,26 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                                 scoFlow.collect { state ->
                                     try { _scoStateLiveData.postValue(state.name) } catch (_: Throwable) {}
 
-                                    // If SCO failed or was unexpectedly disconnected, revert user toggle and notify UI
+                                    // BluetoothAudioManager and CameraStreamerService handle policy & audio teardown
+                                    // internally on failure/disconnect; here we only update UI state and notify the user.
                                     try {
                                         when (state) {
                                             com.dimadesu.lifestreamer.audio.BluetoothAudioManager.ScoState.FAILED -> {
                                                 _useBluetoothMic.postValue(false)
-                                                try { serviceBinder?.setUseBluetoothMic(false) } catch (_: Throwable) {}
                                                 try { _toastMessageLiveData.postValue("Bluetooth mic unavailable") } catch (_: Throwable) {}
                                             }
                                             com.dimadesu.lifestreamer.audio.BluetoothAudioManager.ScoState.DISCONNECTED -> {
                                                 _useBluetoothMic.postValue(false)
-                                                try { serviceBinder?.setUseBluetoothMic(false) } catch (_: Throwable) {}
                                                 try { _toastMessageLiveData.postValue("Bluetooth mic disconnected") } catch (_: Throwable) {}
+                                            }
+                                            com.dimadesu.lifestreamer.audio.BluetoothAudioManager.ScoState.PREEMPTED -> {
+                                                _useBluetoothMic.postValue(false)
+                                                try { _toastMessageLiveData.postValue("Switched from Bluetooth mic to external audio") } catch (_: Throwable) {}
                                             }
                                             else -> {}
                                         }
                                     } catch (_: Throwable) {}
                                 }
-                            }
-                            // Collect BLUETOOTH_CONNECT permission requests from service
-                            try {
-                                val permFlow = binder.bluetoothConnectPermissionRequests()
-                                viewModelScope.launch {
-                                    permFlow.collect {
-                                        try { _bluetoothConnectRequestLiveData.postValue(Unit) } catch (_: Throwable) {}
-                                    }
-                                }
-                            } catch (t: Throwable) {
-                                Log.w(TAG, "Failed to collect BLUETOOTH_CONNECT requests: ${t.message}")
                             }
                         } catch (t: Throwable) {
                             Log.w(TAG, "Failed to collect SCO state flow from service: ${t.message}")
@@ -3769,8 +3764,12 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                     }
                     setAudioSourceBasedOnVideoSource()
 
-                    // Re-activate BT mic SCO if toggle is on (SCO was stopped while on RTMP source)
-                    if (_useBluetoothMic.value == true && !_useSystemAudioForCamera) {
+                    // Re-activate BT mic SCO if toggle is on and setAudioSourceBasedOnVideoSource()
+                    // did not already preserve and trigger an active BluetoothAudioSource (e.g. returning from RTMP)
+                    if (_useBluetoothMic.value == true &&
+                        !_useSystemAudioForCamera &&
+                        currentStreamer.audioInput.sourceFlow.value !is com.dimadesu.lifestreamer.audio.BluetoothAudioSource
+                    ) {
                         service?.triggerBluetoothMicActivation()
                     }
 
@@ -4841,54 +4840,63 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                     else -> "UNKNOWN"
                 }
 
-                // Get actual system audio source from AudioManager (what HAL is really using)
-                val actualSystemSource = try {
-                    val audioManager = application.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
-                    val configs = audioManager.activeRecordingConfigurations
-                    
-                    if (configs.isNotEmpty()) {
-                        // Find our app's recording session
-                        val ourConfig = configs.firstOrNull { config ->
-                            // Match by our client's attributes if possible
-                            true // For now, use the first active recording (should be our app)
-                        }
-                        
-                        ourConfig?.let { config ->
-                            val clientSource = config.clientAudioSource
-                            val actualSource = config.audioSource
-                            
-                            val clientName = getAudioSourceName(clientSource)
-                            val actualName = getAudioSourceName(actualSource)
-                            
-                            if (clientSource != actualSource) {
-                                "Requested: $clientName → Actual: $actualName"
-                            } else {
-                                actualName
-                            }
-                        }
-                    } else {
-                        null
-                    }
+                val audioManager = application.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+                val configs = try {
+                    audioManager.activeRecordingConfigurations
                 } catch (e: Exception) {
-                    Log.w(TAG, "Failed to get actual audio source: ${e.message}")
-                    null
+                    Log.w(TAG, "Failed to get active recording configurations: ${e.message}")
+                    emptyList()
+                }
+                val activeSessionId = when (audioSource) {
+                    is com.dimadesu.lifestreamer.audio.BluetoothAudioSource -> audioSource.getAudioSessionId()
+                    is com.dimadesu.lifestreamer.audio.MicrophoneAudioSource -> audioSource.getAudioSessionId()
+                    else -> null
+                }
+                val ourConfig = if (activeSessionId != null) {
+                    configs.firstOrNull { it.clientAudioSessionId == activeSessionId } ?: configs.firstOrNull()
+                } else {
+                    configs.firstOrNull()
                 }
 
+                // Get actual system audio source from AudioManager (what HAL is really using)
+                val actualSystemSource = ourConfig?.let { config ->
+                    val clientSource = config.clientAudioSource
+                    val actualSource = config.audioSource
+
+                    val clientName = getAudioSourceName(clientSource)
+                    val actualName = getAudioSourceName(actualSource)
+
+                    if (clientSource != actualSource) {
+                        "Requested: $clientName → Actual: $actualName"
+                    } else {
+                        actualName
+                    }
+                }
+
+                // Resolve live routed hardware input device
+                val routedDeviceInfo: android.media.AudioDeviceInfo? = when (audioSource) {
+                    is com.dimadesu.lifestreamer.audio.BluetoothAudioSource -> audioSource.getRoutedDevice()
+                    is com.dimadesu.lifestreamer.audio.MicrophoneAudioSource -> audioSource.getRoutedDevice()
+                    else -> null
+                } ?: try { ourConfig?.audioDevice } catch (_: Throwable) { null }
+                val routedDeviceDisplay = routedDeviceInfo?.let { formatAudioDevice(it) }
+
                 // Query for audio effects (NS, AEC, AGC) and actual audio format from system
-                val systemAudioInfo = try {
-                    val audioManager = application.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
-                    val configs = audioManager.activeRecordingConfigurations
-                    
-                    if (configs.isNotEmpty()) {
-                        // Use first active recording config (should be our app's session)
-                        val ourConfig = configs.first()
-                        
-                        // Get actual audio format from system
+                var hasNS: Boolean? = null
+                var hasAEC: Boolean? = null
+                var hasAGC: Boolean? = null
+                var actualSampleRate: Int? = null
+                var actualChannelMask: Int? = null
+                var actualFormat: Int? = null
+                var hasActiveRecording = false
+
+                if (ourConfig != null) {
+                    try {
                         val systemFormat = ourConfig.format
-                        val systemSampleRate = systemFormat.sampleRate
-                        val systemChannelMask = systemFormat.channelMask
-                        val systemEncoding = systemFormat.encoding
-                        
+                        actualSampleRate = systemFormat.sampleRate
+                        actualChannelMask = systemFormat.channelMask
+                        actualFormat = systemFormat.encoding
+
                         // Check both clientEffects (requested) and effects (actual)
                         // Try effects first (what's actually running), fall back to clientEffects if not available
                         val effectsToCheck = try {
@@ -4896,27 +4904,19 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                         } catch (e: Exception) {
                             ourConfig.clientEffects
                         }
-                        
-                        val ns = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_NS }
-                        val aec = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_AEC }
-                        val agc = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_AGC }
-                        
-                        Log.d(TAG, "Audio config from system: SR=$systemSampleRate, CH=$systemChannelMask, FMT=$systemEncoding, Effects: NS=$ns, AEC=$aec, AGC=$agc (from ${effectsToCheck.size} effects)")
-                        
-                        Triple(ns, aec, agc) to Triple(systemSampleRate, systemChannelMask, systemEncoding) to true
-                    } else {
-                        Log.d(TAG, "No active recording configurations found")
-                        Triple<Boolean?, Boolean?, Boolean?>(null, null, null) to Triple<Int?, Int?, Int?>(null, null, null) to false
+
+                        hasNS = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_NS }
+                        hasAEC = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_AEC }
+                        hasAGC = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_AGC }
+                        hasActiveRecording = true
+
+                        Log.d(TAG, "Audio config from system: SR=$actualSampleRate, CH=$actualChannelMask, FMT=$actualFormat, Routed=$routedDeviceDisplay, Effects: NS=$hasNS, AEC=$hasAEC, AGC=$hasAGC (from ${effectsToCheck.size} effects)")
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Failed to get audio effects and format: ${e.message}")
                     }
-                } catch (e: Exception) {
-                    Log.w(TAG, "Failed to get audio effects and format: ${e.message}")
-                    Triple<Boolean?, Boolean?, Boolean?>(null, null, null) to Triple<Int?, Int?, Int?>(null, null, null) to false
+                } else {
+                    Log.d(TAG, "No active recording configurations found")
                 }
-                
-                val (effectsAndFormat, hasActiveRecording) = systemAudioInfo
-                val (effects, format) = effectsAndFormat
-                val (hasNS, hasAEC, hasAGC) = effects
-                val (actualSampleRate, actualChannelMask, actualFormat) = format
 
                 val debugInfo = com.dimadesu.lifestreamer.models.AudioDebugInfo(
                     audioSource = audioSourceType,
@@ -4927,7 +4927,8 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                     noiseSuppression = hasNS,
                     acousticEchoCanceler = hasAEC,
                     automaticGainControl = hasAGC,
-                    hasActiveRecording = hasActiveRecording
+                    hasActiveRecording = hasActiveRecording,
+                    routedDevice = routedDeviceDisplay
                 )
 
                 _audioDebugInfoLiveData.postValue(debugInfo)
@@ -4976,6 +4977,25 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
 
     companion object {
         private const val TAG = "PreviewViewModel"
+
+        private fun formatAudioDevice(device: android.media.AudioDeviceInfo): String {
+            val typeLabel = when (device.type) {
+                android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "BT SCO"
+                android.media.AudioDeviceInfo.TYPE_BLE_HEADSET -> "BT LE"
+                android.media.AudioDeviceInfo.TYPE_USB_DEVICE,
+                android.media.AudioDeviceInfo.TYPE_USB_HEADSET,
+                android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY -> "USB"
+                android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired"
+                android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC -> "Built-in"
+                else -> "Type ${device.type}"
+            }
+            val name = try { device.productName?.toString()?.trim() } catch (_: Throwable) { null }
+            return if (!name.isNullOrEmpty() && !name.equals(typeLabel, ignoreCase = true)) {
+                "$name ($typeLabel)"
+            } else {
+                typeLabel
+            }
+        }
         
         /**
          * Helper to convert audio source int to readable name
@@ -5013,9 +5033,10 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                 storageRepository.saveAudioSourceType(sourceType)
                 Log.d(TAG, "Saved audio source type to DataStore")
 
-                // Only switch to built-in mic if BT mic, SYS AUDIO, and RTMP source are all inactive.
-                // When BT, MP, or RTMP is active, the preference is saved and will apply next time
-                // ConditionalAudioSourceFactory is used (e.g. after SYS AUDIO is toggled off).
+                // Only switch mic source if SYS AUDIO and RTMP source are inactive.
+                // When MP or RTMP is active, the preference is saved and will apply next time
+                // a mic-based source is created. When BT mic is active, recreate BluetoothAudioSource
+                // via CameraStreamerService so SCO and routing monitoring remain intact.
                 val btActive = _useBluetoothMic.value == true
                 val sysAudioActive = _useSystemAudioForCamera
                 // Also check the live audio source: _activeRtmpIndex is posted asynchronously and the
@@ -5024,20 +5045,36 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                 val rtmpActive = _activeRtmpIndex.value != null ||
                     liveAudioSource is IMediaProjectionSource ||
                     liveAudioSource is ExoPlayerAudioSource
-                if (btActive || sysAudioActive || rtmpActive) {
-                    Log.i(TAG, "Audio source preference saved but not applied — " +
-                            "BT=$btActive, SYS=$sysAudioActive, RTMP=$rtmpActive override is active")
+                if (sysAudioActive || rtmpActive) {
+                    Log.i(
+                        TAG,
+                        "Audio source preference saved but not applied — " +
+                            "SYS=$sysAudioActive, RTMP=$rtmpActive override is active"
+                    )
+                } else if (btActive) {
+                    val recreated = service?.recreateBluetoothAudioSourceIfActive() ?: false
+                    if (recreated) {
+                        Log.i(TAG, "Bluetooth audio source recreated with: ${getAudioSourceName(sourceType)}")
+                    } else if (liveAudioSource != null && liveAudioSource !is com.dimadesu.lifestreamer.audio.BluetoothAudioSource) {
+                        currentStreamer.setAudioSource(ConditionalAudioSourceFactory())
+                        Log.i(TAG, "Audio source changed to: ${getAudioSourceName(sourceType)} (BT pending)")
+                    }
                 } else {
                     currentStreamer.setAudioSource(ConditionalAudioSourceFactory())
                     Log.i(TAG, "Audio source changed to: ${getAudioSourceName(sourceType)}")
                 }
                 
-                // If audio monitoring is enabled and we actually switched the source, restart passthrough
-                if (!btActive && !sysAudioActive && !rtmpActive && _isMonitorAudioOn.value == true) {
+                // If audio monitoring is enabled and mic audio is active, restart passthrough
+                if (!sysAudioActive && !rtmpActive && _isMonitorAudioOn.value == true) {
                     Log.i(TAG, "Restarting audio passthrough with new settings")
-                    service?.stopAudioPassthrough()
-                    delay(100) // Small delay to ensure clean restart
-                    service?.startAudioPassthrough()
+                    val currentService = service
+                    if (btActive) {
+                        currentService?.restartAudioPassthroughIfRunning()
+                    } else {
+                        currentService?.stopAudioPassthrough()
+                        delay(100) // Small delay to ensure clean restart
+                        currentService?.startAudioPassthrough()
+                    }
                 }
                 
                 // Refresh debug info only if overlay is visible
