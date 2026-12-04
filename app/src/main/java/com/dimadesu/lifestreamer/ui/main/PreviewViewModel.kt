@@ -1243,9 +1243,19 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                 currentStreamer.setAudioSource(com.dimadesu.lifestreamer.audio.ConditionalAudioSourceFactory())
             }
         } else {
-            // Camera source, UVC source, or UVC bitmap fallback — use mic (BT-aware)
-            Log.i(TAG, "Camera/UVC video detected, using ConditionalAudioSourceFactory (BT-aware)")
-            currentStreamer.setAudioSource(com.dimadesu.lifestreamer.audio.ConditionalAudioSourceFactory())
+            // Camera source, Screen source (without SYS AUDIO), UVC source, or UVC bitmap fallback — use mic (BT-aware).
+            // If BT mic is enabled and BluetoothAudioSource is already active, keep it in place instead of
+            // forcing ConditionalAudioSourceFactory() (which unconditionally replaces BluetoothAudioSource
+            // with MicrophoneSource, briefly flashing "Microphone" in the UI and restarting capture).
+            val currentAudioSource = currentStreamer.audioInput.sourceFlow.value
+            val btEnabled = com.dimadesu.lifestreamer.audio.BluetoothAudioConfig.isEnabled()
+            if (btEnabled && currentAudioSource is com.dimadesu.lifestreamer.audio.BluetoothAudioSource) {
+                Log.i(TAG, "Mic-based video detected with BluetoothAudioSource already active - preserving BT audio source")
+                service?.triggerBluetoothMicActivation()
+            } else {
+                Log.i(TAG, "Camera/Screen/UVC video detected, using ConditionalAudioSourceFactory (BT-aware)")
+                currentStreamer.setAudioSource(com.dimadesu.lifestreamer.audio.ConditionalAudioSourceFactory())
+            }
         }
     }
 
@@ -1400,6 +1410,20 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                         } catch (t: Throwable) {
                             Log.w(TAG, "Failed to collect isMuted flow from service: ${t.message}")
                         }
+                        // Sync Bluetooth mic toggle with authoritative config (handles background SCO drops
+                        // while UI was unbound and guards against transient StateFlow conflation)
+                        try {
+                            _useBluetoothMic.postValue(com.dimadesu.lifestreamer.audio.BluetoothAudioConfig.isEnabled())
+                            viewModelScope.launch {
+                                com.dimadesu.lifestreamer.audio.BluetoothAudioConfig.isEnabledFlow.collect { enabled ->
+                                    if (_useBluetoothMic.value != enabled) {
+                                        _useBluetoothMic.postValue(enabled)
+                                    }
+                                }
+                            }
+                        } catch (t: Throwable) {
+                            Log.w(TAG, "Failed to collect BluetoothAudioConfig state: ${t.message}")
+                        }
                         // Collect SCO state flow if provided by binder
                         try {
                             val scoFlow = binder.scoStateFlow()
@@ -1407,18 +1431,21 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                                 scoFlow.collect { state ->
                                     try { _scoStateLiveData.postValue(state.name) } catch (_: Throwable) {}
 
-                                    // If SCO failed or was unexpectedly disconnected, revert user toggle and notify UI
+                                    // BluetoothAudioManager and CameraStreamerService handle policy & audio teardown
+                                    // internally on failure/disconnect; here we only update UI state and notify the user.
                                     try {
                                         when (state) {
                                             com.dimadesu.lifestreamer.audio.BluetoothAudioManager.ScoState.FAILED -> {
                                                 _useBluetoothMic.postValue(false)
-                                                try { serviceBinder?.setUseBluetoothMic(false) } catch (_: Throwable) {}
                                                 try { _toastMessageLiveData.postValue("Bluetooth mic unavailable") } catch (_: Throwable) {}
                                             }
                                             com.dimadesu.lifestreamer.audio.BluetoothAudioManager.ScoState.DISCONNECTED -> {
                                                 _useBluetoothMic.postValue(false)
-                                                try { serviceBinder?.setUseBluetoothMic(false) } catch (_: Throwable) {}
                                                 try { _toastMessageLiveData.postValue("Bluetooth mic disconnected") } catch (_: Throwable) {}
+                                            }
+                                            com.dimadesu.lifestreamer.audio.BluetoothAudioManager.ScoState.PREEMPTED -> {
+                                                _useBluetoothMic.postValue(false)
+                                                try { _toastMessageLiveData.postValue("Switched from Bluetooth mic to external audio") } catch (_: Throwable) {}
                                             }
                                             else -> {}
                                         }
@@ -3737,8 +3764,12 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                     }
                     setAudioSourceBasedOnVideoSource()
 
-                    // Re-activate BT mic SCO if toggle is on (SCO was stopped while on RTMP source)
-                    if (_useBluetoothMic.value == true && !_useSystemAudioForCamera) {
+                    // Re-activate BT mic SCO if toggle is on and setAudioSourceBasedOnVideoSource()
+                    // did not already preserve and trigger an active BluetoothAudioSource (e.g. returning from RTMP)
+                    if (_useBluetoothMic.value == true &&
+                        !_useSystemAudioForCamera &&
+                        currentStreamer.audioInput.sourceFlow.value !is com.dimadesu.lifestreamer.audio.BluetoothAudioSource
+                    ) {
                         service?.triggerBluetoothMicActivation()
                     }
 
