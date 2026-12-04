@@ -4,11 +4,9 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
-import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
-import android.os.Build
 import android.os.Process
 import android.util.Log
 
@@ -35,12 +33,12 @@ class AudioPassthroughManager(
     private val context: Context,
     private var config: AudioPassthroughConfig = AudioPassthroughConfig()
 ) {
-    private var audioRecord: AudioRecord? = null
+    @Volatile private var audioRecord: AudioRecord? = null
     private var audioTrack: AudioTrack? = null
     private var passthroughThread: Thread? = null
     @Volatile
     private var isRunning = false
-    private var preferredDevice: AudioDeviceInfo? = null
+    @Volatile private var preferredDevice: AudioDeviceInfo? = null
 
     /**
      * Set preferred audio device for recording (e.g., Bluetooth device).
@@ -49,6 +47,34 @@ class AudioPassthroughManager(
     fun setPreferredDevice(device: AudioDeviceInfo?) {
         Log.i(TAG, "setPreferredDevice called with: ${device?.productName ?: "null (built-in mic)"}")
         preferredDevice = device
+    }
+
+    /**
+     * Returns true if the active passthrough AudioRecord is currently routed to a Bluetooth voice input.
+     */
+    fun isRoutedToBluetooth(): Boolean {
+        val routed = try { audioRecord?.routedDevice } catch (_: Throwable) { null } ?: return false
+        return try {
+            ScoOrchestrator.isBluetoothVoiceDeviceType(routed.type)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /**
+     * Re-pin the live passthrough AudioRecord to [device] without restarting passthrough.
+     */
+    fun repinPreferredDevice(device: AudioDeviceInfo?): Boolean {
+        preferredDevice = device
+        val ar = audioRecord ?: return false
+        return try {
+            val success = ar.setPreferredDevice(device)
+            Log.i(TAG, "repinPreferredDevice: device=${device?.productName} (id=${device?.id}), success=$success")
+            success
+        } catch (e: Throwable) {
+            Log.w(TAG, "repinPreferredDevice failed: ${e.message}")
+            false
+        }
     }
 
     fun start() {
@@ -84,54 +110,39 @@ class AudioPassthroughManager(
             val bufferSize = minBufferSize * 2 // Use double for safety
             
             // Create AudioRecord (input from microphone)
-            // Use AudioRecord.Builder on API 23+ to support setPreferredDevice
-            audioRecord = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                val audioFormatObj = AudioFormat.Builder()
-                    .setEncoding(audioFormat)
-                    .setSampleRate(sampleRate)
-                    .setChannelMask(channelConfig)
-                    .build()
+            val audioFormatObj = AudioFormat.Builder()
+                .setEncoding(audioFormat)
+                .setSampleRate(sampleRate)
+                .setChannelMask(channelConfig)
+                .build()
 
-                // Use configured audio source type for all cases
-                // BT routing is handled via setPreferredDevice and setCommunicationDevice
-                val audioSource = config.audioSourceType
-                Log.i(TAG, "Using audio source: $audioSource (from settings), BT device: ${currentDevice?.productName ?: "none"}")
+            // Use configured audio source type for all cases
+            // BT routing is handled via setPreferredDevice and setCommunicationDevice
+            val audioSource = config.audioSourceType
+            Log.i(TAG, "Using audio source: $audioSource (from settings), BT device: ${currentDevice?.productName ?: "none"}")
 
-                val builder = AudioRecord.Builder()
-                    .setAudioFormat(audioFormatObj)
-                    .setBufferSizeInBytes(bufferSize)
-                    .setAudioSource(audioSource)
+            val record = AudioRecord.Builder()
+                .setAudioFormat(audioFormatObj)
+                .setBufferSizeInBytes(bufferSize)
+                .setAudioSource(audioSource)
+                .build()
 
-                val record = builder.build()
-                
-                // Set preferred device on AudioRecord instance (API 23+)
-                // For BT: set BT device. Otherwise: let system choose (will use USB if connected, else built-in)
-                try {
-                    if (currentDevice != null) {
-                        val success = record.setPreferredDevice(currentDevice)
-                        Log.i(TAG, "Set preferred device on AudioRecord: ${currentDevice.productName}, success=$success")
-                    } else {
-                        // Don't set preferred device - let system routing decide
-                        // This allows USB audio to be used when connected
-                        Log.i(TAG, "No preferred device set - using system default audio routing")
-                    }
-                } catch (e: Throwable) {
-                    Log.w(TAG, "Failed to set preferred device: ${e.javaClass.simpleName}: ${e.message}")
+            // Set preferred device on AudioRecord instance
+            // For BT: set BT device. Otherwise: let system choose (will use USB if connected, else built-in)
+            try {
+                if (currentDevice != null) {
+                    val success = record.setPreferredDevice(currentDevice)
+                    Log.i(TAG, "Set preferred device on AudioRecord: ${currentDevice.productName}, success=$success")
+                } else {
+                    // Don't set preferred device - let system routing decide
+                    // This allows USB audio to be used when connected
+                    Log.i(TAG, "No preferred device set - using system default audio routing")
                 }
-
-                record
-            } else {
-                // For older APIs, use configured source type
-                // BT routing relies on system audio mode settings
-                val audioSource = config.audioSourceType
-                AudioRecord(
-                    audioSource,
-                    sampleRate,
-                    channelConfig,
-                    audioFormat,
-                    bufferSize
-                )
+            } catch (e: Throwable) {
+                Log.w(TAG, "Failed to set preferred device: ${e.javaClass.simpleName}: ${e.message}")
             }
+
+            audioRecord = record
             
             // Create AudioTrack (output to speakers/headphones)
             // This will apply similar audio processing and effects to what goes to stream,
@@ -162,41 +173,9 @@ class AudioPassthroughManager(
                 .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
                 .build()
             
-            // If BT device is preferred, try to set it as communication device (API 31+)
-            // For older APIs, setPreferredDevice on AudioRecord (above) handles routing
-            try {
-                val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-                if (audioManager != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    if (currentDevice != null) {
-                        audioManager.setCommunicationDevice(currentDevice)
-                        Log.i(TAG, "AudioManager.setCommunicationDevice set for: ${currentDevice.productName}")
-                    } else {
-                        // Explicitly clear communication device to ensure built-in mic is used
-                        try {
-                            audioManager.clearCommunicationDevice()
-                            Log.i(TAG, "AudioManager.clearCommunicationDevice called (ensuring built-in mic)")
-                        } catch (e: Throwable) {
-                            Log.w(TAG, "Failed to clear communication device: ${e.message}")
-                        }
-                    }
-                } else if (audioManager != null) {
-                    // For API < 31: rely on setPreferredDevice on AudioRecord
-                    // If no preferred device, ensure Bluetooth SCO is stopped and mode is normal
-                    if (currentDevice == null) {
-                        try {
-                            @Suppress("DEPRECATION")
-                            audioManager.stopBluetoothSco()
-                            Log.i(TAG, "stopBluetoothSco called (ensuring built-in mic)")
-                        } catch (e: Throwable) {
-                            Log.w(TAG, "Failed to stop BT SCO: ${e.message}")
-                        }
-                        audioManager.mode = AudioManager.MODE_NORMAL
-                        Log.i(TAG, "Audio mode set to NORMAL")
-                    }
-                }
-            } catch (e: Throwable) {
-                Log.w(TAG, "Failed to configure communication device: ${e.message}")
-            }
+            // Communication device / SCO routing and AudioManager.mode are owned centrally by
+            // BluetoothAudioManager / ScoOrchestrator; passthrough only manages AudioRecord
+            // preferred-device pinning and AudioTrack playback.
             
             // Start recording and playback
             audioRecord?.startRecording()
@@ -281,18 +260,12 @@ class AudioPassthroughManager(
             Log.w(TAG, "Error stopping AudioTrack: ${e.message}")
         }
         audioTrack = null
-        
-        // Clear communication device if it was set (API 31+ only)
-        try {
-            if (preferredDevice != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-                audioManager?.clearCommunicationDevice()
-                Log.i(TAG, "AudioManager.clearCommunicationDevice called")
-            }
-        } catch (e: Throwable) {
-            Log.w(TAG, "Failed to clear communication device: ${e.message}")
-        }
-        
+
+        // Note: Do NOT call audioManager.clearCommunicationDevice() here.
+        // clearCommunicationDevice() is process-wide and would drop the Bluetooth mic route for an
+        // active live stream when the user turns off audio monitoring or changes sample rate/channels.
+        // Communication device / SCO teardown is managed centrally by BluetoothAudioManager.
+
         Log.i(TAG, "Audio passthrough stopped")
     }
 
