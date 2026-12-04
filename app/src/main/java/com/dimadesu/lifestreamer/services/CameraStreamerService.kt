@@ -1649,7 +1649,7 @@ class CameraStreamerService : StreamerService<ISingleStreamer>(
      */
     fun applyBluetoothPolicy(enabled: Boolean, skipPassthroughRestart: Boolean = false, forcePassthroughRestart: Boolean = false) {
         val isStreaming = streamer.isStreamingFlow.value
-        val passthroughWasRunning = _isPassthroughRunning.value
+        val passthroughWasRunning = isPassthroughActiveOrStarting()
         
         // Check if using mic-based audio (not MediaProjection/ExoPlayer) - BT mic only applies to mic-based audio
         val currentAudioSource = (streamer as? IWithAudioSource)?.audioInput?.sourceFlow?.value

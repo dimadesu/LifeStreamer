@@ -137,29 +137,33 @@ class BluetoothAudioManager internal constructor(
                             if (isMediaProjectionActive) {
                                 // Non-mic audio is active — just stop SCO/cleanup, don't touch the audio source
                                 Log.i(TAG, "applyPolicy disable: Non-mic audio active, only stopping SCO")
-                                stopScoAndResetAudio()
                                 BluetoothAudioConfig.setPreferredDevice(null)
+                                stopScoAndResetAudioAndWait()
                                 _scoStateFlow.tryEmit(ScoState.IDLE)
                                 return@withLock
                             }
 
-                            // Step 1: Switch audio source while still on SCO.
+                            // Step 1: Unpin BT preferred device and switch audio source while still on SCO.
                             // Skip when SYS AUDIO is about to take over — setAudioSourceBasedOnVideoSource()
                             // will set MP concurrently, and Step 1's factory create() can race and override it.
                             if (sysAudioTransition) {
                                 Log.i(TAG, "applyPolicy disable: Step 1 skipped - SYS AUDIO transition")
                             } else {
+                                (currentSource as? BluetoothAudioSource)?.repinPreferredDevice(null)
                                 Log.i(TAG, "applyPolicy disable: Step 1 - switch to built-in mic before SCO stop")
                                 audioStreamer?.setAudioSource(ConditionalAudioSourceFactory())
                                 delayFn(200)
                                 if (BluetoothAudioConfig.isEnabled()) return@withLock
                             }
 
-                            // Step 2: Now stop SCO and reset audio mode
+                            // Step 2: Reset audio mode, stop SCO, and wait for async platform teardown
                             Log.i(TAG, "applyPolicy disable: Step 2 - stop SCO and reset audio")
-                            stopScoAndResetAudio()
                             BluetoothAudioConfig.setPreferredDevice(null)
-                            delayFn(300)
+                            val scoCleared = stopScoAndResetAudioAndWait()
+                            if (!scoCleared) {
+                                Log.w(TAG, "applyPolicy disable: SCO/communication device still active after wait")
+                            }
+                            delayFn(200)
                             if (BluetoothAudioConfig.isEnabled()) return@withLock
 
                             // Step 3: Recreate audio source with fresh AudioRecord.
@@ -174,9 +178,12 @@ class BluetoothAudioManager internal constructor(
                             } else {
                                 Log.i(TAG, "applyPolicy disable: Step 3 - recreate audio source")
                                 audioStreamer?.setAudioSource(ConditionalAudioSourceFactory())
+                                delayFn(150)
+                                if (!BluetoothAudioConfig.isEnabled()) {
+                                    ensureMicSourceNotRoutedToBluetooth(streamer)
+                                }
                             }
 
-                            delayFn(150)
                             if (!BluetoothAudioConfig.isEnabled()) {
                                 _scoStateFlow.tryEmit(ScoState.IDLE)
                             }
@@ -196,8 +203,8 @@ class BluetoothAudioManager internal constructor(
                     try {
                         scoMutex.withLock {
                             if (BluetoothAudioConfig.isEnabled()) return@withLock
-                            stopScoAndResetAudio()
                             BluetoothAudioConfig.setPreferredDevice(null)
+                            stopScoAndResetAudioAndWait()
                             _scoStateFlow.tryEmit(ScoState.IDLE)
                         }
                     } catch (e: kotlinx.coroutines.CancellationException) {
@@ -303,7 +310,7 @@ class BluetoothAudioManager internal constructor(
                     ensureBluetoothAudioSourceRouted(streamerInstance, preferred)
                     registerScoDisconnectReceiver(streamerInstance)
                     if (!verifyAndEmitUsingBt(1200)) {
-                        stopScoAndResetAudio()
+                        stopScoAndResetAudioAndWait()
                         recreateMicSource(streamerInstance)
                         emitFailureAndResetToIdle()
                     }
@@ -317,7 +324,7 @@ class BluetoothAudioManager internal constructor(
             val connected = scoOrchestrator.startScoAndWait(4000)
             if (!connected) {
                 Log.i(TAG, "SCO orchestration: SCO did not connect")
-                stopScoAndResetAudio()
+                stopScoAndResetAudioAndWait()
                 recreateMicSource(streamerInstance)
                 emitFailureAndResetToIdle()
                 return
@@ -327,7 +334,7 @@ class BluetoothAudioManager internal constructor(
             val latestSource = audioInput?.sourceFlow?.value
             if (!BluetoothAudioConfig.isEnabled() || isNonMicAudioSource(latestSource)) {
                 Log.i(TAG, "SCO orchestration aborted after connect: policy disabled or non-mic audio source active")
-                stopScoAndResetAudio()
+                stopScoAndResetAudioAndWait()
                 _scoStateFlow.tryEmit(ScoState.IDLE)
                 return@withLock
             }
@@ -351,7 +358,7 @@ class BluetoothAudioManager internal constructor(
                     Log.i(TAG, "SCO orchestration: setAudioSource called for Bluetooth factory")
                 } catch (t: Throwable) {
                     Log.w(TAG, "SCO orchestration: setAudioSource failed: ${t.message}")
-                    stopScoAndResetAudio()
+                    stopScoAndResetAudioAndWait()
                     recreateMicSource(streamerInstance)
                     emitFailureAndResetToIdle()
                     return
@@ -364,7 +371,7 @@ class BluetoothAudioManager internal constructor(
             // Register disconnect monitoring and verify routing
             registerScoDisconnectReceiver(streamerInstance)
             if (!verifyAndEmitUsingBt(2000)) {
-                stopScoAndResetAudio()
+                stopScoAndResetAudioAndWait()
                 recreateMicSource(streamerInstance)
                 emitFailureAndResetToIdle()
             }
@@ -400,7 +407,7 @@ class BluetoothAudioManager internal constructor(
             }
             if (!connected) {
                 Log.i(TAG, "Passthrough SCO: SCO did not connect")
-                stopScoAndResetAudio()
+                stopScoAndResetAudioAndWait()
                 emitFailureAndResetToIdle()
                 return@withLock false
             }
@@ -413,7 +420,7 @@ class BluetoothAudioManager internal constructor(
             // Verify routing before marking passthrough SCO active
             registerScoDisconnectReceiver(activeStreamer)
             if (!verifyAndEmitUsingBt(2000)) {
-                stopScoAndResetAudio()
+                stopScoAndResetAudioAndWait()
                 emitFailureAndResetToIdle()
                 return@withLock false
             }
@@ -436,7 +443,7 @@ class BluetoothAudioManager internal constructor(
     suspend fun ensureScoStopped() {
         scoMutex.withLock {
             if (!BluetoothAudioConfig.isEnabled()) {
-                stopScoAndResetAudio()
+                stopScoAndResetAudioAndWait()
             }
         }
     }
@@ -486,7 +493,7 @@ class BluetoothAudioManager internal constructor(
             unregisterScoDisconnectReceiver()
 
             val hadScoActive = scoOrchestrator.isScoActive()
-            stopScoAndResetAudio()
+            stopScoAndResetAudioAndWait()
             if (hadScoActive) {
                 Log.i(TAG, "releaseScoIfIdle: no active stream/capture/passthrough using BT - stopped SCO/communication route")
             }
@@ -856,11 +863,14 @@ class BluetoothAudioManager internal constructor(
             try {
                 scoMutex.withLock {
                     if (BluetoothAudioConfig.isEnabled()) return@withLock
-                    stopScoAndResetAudio()
+                    stopScoAndResetAudioAndWait()
                     delayFn(250)
                     if (BluetoothAudioConfig.isEnabled()) return@withLock
                     recreateMicSource(targetStreamer)
                     delayFn(150)
+                    if (!BluetoothAudioConfig.isEnabled()) {
+                        ensureMicSourceNotRoutedToBluetooth(targetStreamer)
+                    }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -1094,16 +1104,70 @@ class BluetoothAudioManager internal constructor(
     }
 
     /**
-     * Stop SCO and restore normal audio routing.
-     * Uses ScoOrchestrator to handle API-level differences.
+     * Reset audio mode to normal before stopping SCO/communication routing.
+     * Setting MODE_NORMAL first prevents Android's AudioDeviceBroker from re-selecting
+     * a connected Bluetooth communication headset as the default route when clearing
+     * the communication device override.
      */
     private fun stopScoAndResetAudio() {
-        scoOrchestrator.stopScoQuietly()
-        Log.d(TAG, "stopScoQuietly called via ScoOrchestrator")
-
-        // Reset audio mode to normal
         setAudioMode(AudioManager.MODE_NORMAL)
         Log.d(TAG, "Audio mode set to NORMAL")
+
+        scoOrchestrator.stopScoQuietly()
+        Log.d(TAG, "stopScoQuietly called via ScoOrchestrator")
+    }
+
+    /**
+     * Reset audio mode, stop SCO / communication device routing, and wait until the platform
+     * finishes tearing down the Bluetooth voice route (or [timeoutMs] elapses) before creating
+     * a non-Bluetooth AudioRecord.
+     */
+    private suspend fun stopScoAndResetAudioAndWait(
+        timeoutMs: Long = 2000L,
+        pollMs: Long = 100L
+    ): Boolean {
+        stopScoAndResetAudio()
+        val startMs = nowMsFn()
+        val deadline = startMs + timeoutMs
+        val retryAtMs = startMs + (timeoutMs / 2)
+        var retried = false
+
+        while (true) {
+            val active = try {
+                scoOrchestrator.isScoActive()
+            } catch (_: Throwable) {
+                false
+            }
+            if (!active) {
+                return true
+            }
+            val now = nowMsFn()
+            if (now >= deadline) {
+                return false
+            }
+            if (!retried && now >= retryAtMs) {
+                retried = true
+                Log.i(TAG, "stopScoAndResetAudioAndWait: SCO still active after ${now - startMs}ms - nudging teardown")
+                stopScoAndResetAudio()
+            }
+            delayFn(pollMs)
+        }
+    }
+
+    /**
+     * Defensive check after switching back to a non-Bluetooth [MicrophoneAudioSource]:
+     * if Android still left its AudioRecord routed to a Bluetooth voice device, explicitly
+     * steer it to the best non-Bluetooth input device.
+     */
+    private suspend fun ensureMicSourceNotRoutedToBluetooth(streamerInstance: ISingleStreamer?) {
+        val micSource = (streamerInstance as? IWithAudioSource)?.audioInput?.sourceFlow?.value as? MicrophoneAudioSource
+            ?: return
+        if (!micSource.isStreamingFlow.value) return
+        if (micSource.isRoutedToBluetooth()) {
+            val nonBtOk = micSource.ensureNonBluetoothRouting()
+            Log.i(TAG, "ensureMicSourceNotRoutedToBluetooth: steered off BT, nonBtOk=$nonBtOk")
+            delayFn(200)
+        }
     }
 
     /**

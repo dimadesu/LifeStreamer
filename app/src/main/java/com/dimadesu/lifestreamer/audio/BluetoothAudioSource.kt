@@ -77,6 +77,17 @@ class BluetoothAudioSource(
     }
 
     /**
+     * Returns the audio session ID of the underlying [AudioRecord], if initialized.
+     */
+    fun getAudioSessionId(): Int? {
+        return try {
+            audioRecord?.audioSessionId
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /**
      * Returns true when this AudioRecord is actively routed to a Bluetooth voice input device.
      */
     fun isRoutedToBluetooth(): Boolean {

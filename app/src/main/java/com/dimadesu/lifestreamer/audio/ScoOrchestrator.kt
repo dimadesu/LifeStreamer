@@ -6,6 +6,7 @@ import android.media.AudioManager
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 /**
@@ -43,13 +44,78 @@ class ScoOrchestrator(
          * (classic Bluetooth SCO or Bluetooth LE Audio headset).
          */
         fun isBluetoothVoiceDeviceType(type: Int): Boolean {
-            if (type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) return true
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            return type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
                 type == AudioDeviceInfo.TYPE_BLE_HEADSET
-            ) {
-                return true
+        }
+
+        /**
+         * Generic selector for choosing the best non-Bluetooth input device, preserving
+         * Android's natural priority (USB > wired headset/line-in > built-in mic).
+         */
+        internal fun <T> selectPreferredNonBtInput(
+            devices: Iterable<T>,
+            typeOf: (T) -> Int,
+            isSourceOf: (T) -> Boolean,
+            addressOf: (T) -> String?
+        ): T? {
+            val candidates = devices.filter { d ->
+                isSourceOf(d) && !isBluetoothVoiceDeviceType(typeOf(d))
             }
-            return false
+            if (candidates.isEmpty()) return null
+
+            // Priority 1: USB audio input (last connected wins)
+            candidates.lastOrNull { d ->
+                val t = typeOf(d)
+                t == AudioDeviceInfo.TYPE_USB_HEADSET ||
+                    t == AudioDeviceInfo.TYPE_USB_DEVICE ||
+                    t == AudioDeviceInfo.TYPE_USB_ACCESSORY
+            }?.let { return it }
+
+            // Priority 2: Wired headset / line-in (last connected wins)
+            candidates.lastOrNull { d ->
+                val t = typeOf(d)
+                t == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                    t == AudioDeviceInfo.TYPE_LINE_ANALOG ||
+                    t == AudioDeviceInfo.TYPE_LINE_DIGITAL
+            }?.let { return it }
+
+            // Priority 3: Built-in mic (prefer primary/bottom mic when multiple exist)
+            candidates.firstOrNull { d ->
+                typeOf(d) == AudioDeviceInfo.TYPE_BUILTIN_MIC && addressOf(d) == "bottom"
+            }?.let { return it }
+
+            return candidates.firstOrNull { typeOf(it) == AudioDeviceInfo.TYPE_BUILTIN_MIC }
+                ?: candidates.first()
+        }
+
+        /**
+         * Selects the best non-Bluetooth input [AudioDeviceInfo] from [devices].
+         */
+        internal fun selectPreferredNonBtInputDevice(devices: Iterable<AudioDeviceInfo>): AudioDeviceInfo? {
+            return selectPreferredNonBtInput(
+                devices = devices,
+                typeOf = { it.type },
+                isSourceOf = { try { it.isSource } catch (_: Throwable) { false } },
+                addressOf = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        try { it.address } catch (_: Throwable) { null }
+                    } else {
+                        null
+                    }
+                }
+            )
+        }
+
+        /**
+         * Queries [audioManager] for the best non-Bluetooth input device (USB > wired > built-in mic).
+         */
+        fun findPreferredNonBtInputDevice(audioManager: AudioManager): AudioDeviceInfo? {
+            val inputs = try {
+                audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)?.toList() ?: emptyList()
+            } catch (_: Throwable) {
+                emptyList()
+            }
+            return selectPreferredNonBtInputDevice(inputs)
         }
 
         /**
@@ -227,6 +293,9 @@ class ScoOrchestrator(
         }
     }
 
+    @Volatile
+    private var usedLegacySco = false
+
     @RequiresApi(Build.VERSION_CODES.S)
     private suspend fun startScoModern(audioManager: AudioManager, timeoutMs: Long): ModernScoResult {
         val btCommDevice = detectBtCommunicationDevice(audioManager)
@@ -247,10 +316,12 @@ class ScoOrchestrator(
         }
 
         if (audioManager.communicationDevice?.id == btCommDevice.id) {
+            usedLegacySco = false
             Log.i(TAG, "startScoModern: communication device already active for ${btCommDevice.productName}")
             return ModernScoResult.CONNECTED
         }
 
+        usedLegacySco = false
         val accepted = try {
             val result = audioManager.setCommunicationDevice(btCommDevice)
             Log.i(TAG, "startScoModern: setCommunicationDevice result=$result for device=${btCommDevice.productName}")
@@ -264,11 +335,17 @@ class ScoOrchestrator(
 
         // Wait up to the caller's full timeout budget for the communication device to become active
         val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline) {
-            if (isScoActiveModern(audioManager)) {
-                return ModernScoResult.CONNECTED
+        try {
+            while (System.currentTimeMillis() < deadline) {
+                if (isScoActiveModern(audioManager)) {
+                    return ModernScoResult.CONNECTED
+                }
+                delay(100)
             }
-            delay(100)
+        } catch (e: CancellationException) {
+            Log.i(TAG, "startScoModern: cancelled while waiting - clearing communication device")
+            stopScoModern(audioManager)
+            throw e
         }
         Log.w(TAG, "startScoModern: communicationDevice did not switch to BT within ${timeoutMs}ms")
         stopScoModern(audioManager)
@@ -277,27 +354,29 @@ class ScoOrchestrator(
 
     @Suppress("DEPRECATION")
     private suspend fun startScoLegacy(audioManager: AudioManager, timeoutMs: Long): Boolean {
-        try {
-            if (audioManager.mode != AudioManager.MODE_IN_COMMUNICATION) {
-                try {
-                    audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
-                    Log.i(TAG, "startScoLegacy: set audio mode to MODE_IN_COMMUNICATION")
-                } catch (e: Throwable) {
-                    Log.w(TAG, "startScoLegacy: failed to set audio mode: ${e.message}")
-                }
-            }
-
-            if (isScoActiveLegacy(audioManager)) {
-                Log.i(TAG, "startScoLegacy: SCO is already active, skipping duplicate startBluetoothSco()")
-                return true
-            }
-
+        if (audioManager.mode != AudioManager.MODE_IN_COMMUNICATION) {
             try {
-                audioManager.startBluetoothSco()
-            } catch (_: Throwable) {}
-            Log.i(TAG, "startScoLegacy: startBluetoothSco called")
+                audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+                Log.i(TAG, "startScoLegacy: set audio mode to MODE_IN_COMMUNICATION")
+            } catch (e: Throwable) {
+                Log.w(TAG, "startScoLegacy: failed to set audio mode: ${e.message}")
+            }
+        }
 
-            val deadline = System.currentTimeMillis() + timeoutMs
+        if (isScoActiveLegacy(audioManager)) {
+            usedLegacySco = true
+            Log.i(TAG, "startScoLegacy: SCO is already active, skipping duplicate startBluetoothSco()")
+            return true
+        }
+
+        usedLegacySco = true
+        try {
+            audioManager.startBluetoothSco()
+        } catch (_: Throwable) {}
+        Log.i(TAG, "startScoLegacy: startBluetoothSco called")
+
+        val deadline = System.currentTimeMillis() + timeoutMs
+        try {
             while (System.currentTimeMillis() < deadline) {
                 try {
                     if (audioManager.isBluetoothScoOn) {
@@ -307,16 +386,19 @@ class ScoOrchestrator(
                 } catch (_: Throwable) {}
                 delay(200)
             }
-            Log.w(TAG, "startScoLegacy: Timeout waiting for SCO")
-            return false
-        } finally {
-            // leave stopping to caller when they need to
+        } catch (e: CancellationException) {
+            Log.i(TAG, "startScoLegacy: cancelled while waiting - stopping SCO")
+            stopScoLegacy(audioManager)
+            throw e
         }
+        Log.w(TAG, "startScoLegacy: Timeout waiting for SCO")
+        return false
     }
 
     /**
      * Stop Bluetooth SCO / communication routing without throwing exceptions.
-     * On Android 12+, calls clearCommunicationDevice() and also stops legacy SCO if active.
+     * On Android 12+, calls clearCommunicationDevice() and only stops legacy SCO if legacy
+     * SCO was actually started (or remains active outside modern communication device routing).
      * On older versions, uses the deprecated stopBluetoothSco().
      * Safe to call even if SCO was never started.
      */
@@ -325,7 +407,7 @@ class ScoOrchestrator(
             val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 stopScoModern(audioManager)
-                if (isScoActiveLegacy(audioManager)) {
+                if (usedLegacySco || (!isScoActiveModern(audioManager) && isScoActiveLegacy(audioManager))) {
                     stopScoLegacy(audioManager)
                 }
             } else {
@@ -346,6 +428,10 @@ class ScoOrchestrator(
 
     @Suppress("DEPRECATION")
     private fun stopScoLegacy(audioManager: AudioManager) {
+        usedLegacySco = false
+        try {
+            audioManager.isBluetoothScoOn = false
+        } catch (_: Throwable) {}
         try {
             audioManager.stopBluetoothSco()
             Log.i(TAG, "stopScoLegacy: stopBluetoothSco called")

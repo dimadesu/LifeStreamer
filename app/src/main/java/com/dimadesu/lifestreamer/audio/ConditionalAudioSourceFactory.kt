@@ -6,7 +6,6 @@ import com.dimadesu.lifestreamer.data.storage.DataStoreRepository
 import com.dimadesu.lifestreamer.utils.dataStore
 import io.github.thibaultbee.streampack.core.elements.sources.audio.IAudioSource
 import io.github.thibaultbee.streampack.core.elements.sources.audio.IAudioSourceInternal
-import io.github.thibaultbee.streampack.core.elements.sources.audio.audiorecord.MicrophoneSourceFactory
 import io.github.thibaultbee.streampack.core.utils.InternalStreamPackApi
 import kotlinx.coroutines.flow.first
 
@@ -30,11 +29,7 @@ class ConditionalAudioSourceFactory : IAudioSource.Factory {
         
         Log.i(TAG, "Creating microphone source with audioSourceType=$audioSourceType")
         
-        // Explicitly pass emptySet() to disable effects (MicrophoneSourceFactory enables AEC+NS by default)
-        return MicrophoneSourceFactory(
-            audioSource = audioSourceType,
-            effects = emptySet()
-        ).create(context)
+        return MicrophoneAudioSource(context.applicationContext, audioSourceType)
     }
 
     override fun isSourceEquals(source: IAudioSourceInternal?): Boolean {

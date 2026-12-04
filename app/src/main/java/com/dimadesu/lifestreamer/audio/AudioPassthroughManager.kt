@@ -4,9 +4,13 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
+import android.media.AudioRouting
 import android.media.AudioTrack
 import android.media.MediaRecorder
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
 import android.util.Log
 
@@ -39,6 +43,8 @@ class AudioPassthroughManager(
     @Volatile
     private var isRunning = false
     @Volatile private var preferredDevice: AudioDeviceInfo? = null
+    private var routingListener: AudioRouting.OnRoutingChangedListener? = null
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     /**
      * Set preferred audio device for recording (e.g., Bluetooth device).
@@ -143,6 +149,17 @@ class AudioPassthroughManager(
             }
 
             audioRecord = record
+
+            val listener = AudioRouting.OnRoutingChangedListener { router ->
+                val ar = router as? AudioRecord ?: audioRecord ?: return@OnRoutingChangedListener
+                steerOffBluetoothIfDisabled(ar)
+            }
+            try {
+                record.addOnRoutingChangedListener(listener, mainHandler)
+                routingListener = listener
+            } catch (t: Throwable) {
+                Log.w(TAG, "Failed to add passthrough OnRoutingChangedListener: ${t.message}")
+            }
             
             // Create AudioTrack (output to speakers/headphones)
             // This will apply similar audio processing and effects to what goes to stream,
@@ -179,6 +196,7 @@ class AudioPassthroughManager(
             
             // Start recording and playback
             audioRecord?.startRecording()
+            audioRecord?.let { steerOffBluetoothIfDisabled(it) }
             audioTrack?.play()
             
             isRunning = true
@@ -246,6 +264,11 @@ class AudioPassthroughManager(
         passthroughThread = null
         
         try {
+            routingListener?.let { audioRecord?.removeOnRoutingChangedListener(it) }
+        } catch (_: Throwable) {}
+        routingListener = null
+
+        try {
             audioRecord?.stop()
             audioRecord?.release()
         } catch (e: Exception) {
@@ -286,6 +309,35 @@ class AudioPassthroughManager(
         
         if (wasRunning) {
             start()
+        }
+    }
+
+    private fun steerOffBluetoothIfDisabled(record: AudioRecord) {
+        if (preferredDevice != null || BluetoothAudioConfig.isEnabled()) return
+        val routed = try { record.routedDevice } catch (_: Throwable) { null } ?: return
+        val isBt = try {
+            ScoOrchestrator.isBluetoothVoiceDeviceType(routed.type)
+        } catch (_: Throwable) {
+            false
+        }
+        if (!isBt) return
+
+        val audioManager = try {
+            context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        } catch (_: Throwable) {
+            null
+        } ?: return
+
+        val nonBtDevice = ScoOrchestrator.findPreferredNonBtInputDevice(audioManager) ?: return
+        try {
+            val success = record.setPreferredDevice(nonBtDevice)
+            Log.i(
+                TAG,
+                "steerOffBluetoothIfDisabled: passthrough routed to BT ${routed.productName} (type=${routed.type}); " +
+                    "steered to ${nonBtDevice.productName} (type=${nonBtDevice.type}, success=$success)"
+            )
+        } catch (t: Throwable) {
+            Log.w(TAG, "steerOffBluetoothIfDisabled: setPreferredDevice failed: ${t.message}")
         }
     }
 
