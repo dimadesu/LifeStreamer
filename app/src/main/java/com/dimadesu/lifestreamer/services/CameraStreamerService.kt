@@ -285,6 +285,7 @@ class CameraStreamerService : StreamerService<ISingleStreamer>(
                     .setSmallIcon(notificationIconResourceId)
                     .setContentTitle(getString(R.string.service_notification_title))
                     .setContentText(getString(R.string.service_notification_text_created))
+                    .setOngoing(true)
                     .setOnlyAlertOnce(true)
                     .setSound(null)
                     .build()
@@ -954,14 +955,13 @@ class CameraStreamerService : StreamerService<ISingleStreamer>(
         // the collapsed header where appropriate via NotificationUtils.
         val finalContentText = contentWithBitrate
         
-        val isFg = status == StreamStatus.STREAMING || status == StreamStatus.CONNECTING
-
         val notification = customNotificationUtils.createServiceNotification(
             title = title,
             content = finalContentText,
             iconResourceId = notificationIconResourceId,
-            // Keep foreground during STREAMING and CONNECTING (includes reconnection)
-            isForeground = isFg,
+            // Service stays in foreground from onCreate() until Exit, so keep
+            // the notification ongoing across all statuses (including pre-stream).
+            isForeground = true,
             showStart = showStart,
             showStop = showStop,
             startPending = startPendingIntent,
