@@ -177,12 +177,14 @@ class NotificationUtils(
      * the streaming service (Start/Stop, Mute/Unmute, Exit) and consistent
      * foreground attributes. The PendingIntents are provided by the caller so
      * this utility remains stateless.
+     *
+     * The notification is always ongoing: the service stays in the foreground
+     * from onCreate() until Exit, so it must not be user-dismissable.
      */
     fun createServiceNotification(
         title: String?,
         content: String?,
         @DrawableRes iconResourceId: Int,
-        isForeground: Boolean,
         showStart: Boolean,
         showStop: Boolean,
         startPending: PendingIntent?,
@@ -214,17 +216,13 @@ class NotificationUtils(
             }
             setContentIntent(openPending)
 
-            if (isForeground) {
-                priority = NotificationCompat.PRIORITY_HIGH
-                setOngoing(true)
-                setAutoCancel(false)
-                setShowWhen(true)
-                setCategory(NotificationCompat.CATEGORY_SERVICE)
-                setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                setLocalOnly(true)
-            } else {
-                setOngoing(false)
-            }
+            priority = NotificationCompat.PRIORITY_HIGH
+            setOngoing(true)
+            setAutoCancel(false)
+            setShowWhen(true)
+            setCategory(NotificationCompat.CATEGORY_SERVICE)
+            setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            setLocalOnly(true)
 
             if (showStop && stopPending != null) addAction(iconResourceId, "Stop", stopPending)
             if (showStart && startPending != null) addAction(iconResourceId, "Start", startPending)
