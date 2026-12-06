@@ -21,12 +21,10 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
-import android.content.Intent
 import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
-import com.dimadesu.lifestreamer.ui.main.MainActivity
 
 /**
  * Helper class to create and manage notifications.
@@ -45,78 +43,6 @@ class NotificationUtils(
     fun notify(notification: Notification) {
         notificationManager.notify(notificationId, notification)
     }
-
-    fun createNotification(
-        title: String,
-        content: String? = null,
-        @DrawableRes iconResourceId: Int,
-        isForgroundService: Boolean = false
-    ): Notification {
-        // Create a broadcast intent so the service receives the tap and can
-        // decide whether to open the activity (keeps handling consistent with
-        // other notification actions that are delivered to the service).
-        val openIntent = Intent(service, MainActivity::class.java).apply {
-            action = "com.dimadesu.lifestreamer.ACTION_OPEN_FROM_NOTIFICATION"
-            // Ensure the activity is brought to front if already running
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP
-        }
-
-        val pendingIntentFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        val pendingIntent = PendingIntent.getActivity(service, 0, openIntent, pendingIntentFlags)
-        
-        val builder = NotificationCompat.Builder(service, channelId).apply {
-            setSmallIcon(iconResourceId)
-            // Avoid showing the app label twice when expanded: if the provided
-            // title matches the application label, don't set content title so
-            // the system (which already shows the app name in the header)
-            // won't render it twice.
-            val appLabel = try {
-                service.applicationInfo.loadLabel(service.packageManager).toString()
-            } catch (_: Throwable) {
-                null
-            }
-            if (appLabel == null || title != appLabel) {
-                setContentTitle(title)
-            }
-            setContentIntent(pendingIntent) // This makes the notification tappable
-
-            content?.let {
-                setContentText(it)
-            }
-            
-            // Enhanced attributes for foreground service priority
-            if (isForgroundService) {
-                priority = NotificationCompat.PRIORITY_HIGH
-                setOngoing(true) // Prevents user dismissal
-                setAutoCancel(false) // Notification stays until explicitly removed
-                setShowWhen(true)
-                setCategory(NotificationCompat.CATEGORY_SERVICE)
-                
-                // For Android 8.0+, ensure foreground service behavior
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    setChannelId(channelId)
-                    // Add foreground service badge
-                    setBadgeIconType(NotificationCompat.BADGE_ICON_SMALL)
-                }
-
-                // Foreground service attributes (visual/priority). Sound/vibration
-                // are cleared below globally to ensure silence across platforms.
-                
-                // Prevent system from killing the service
-                setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                setLocalOnly(true) // Don't sync to wearables to save resources
-            }
-            // Make notification silent by clearing any sound or defaults
-            setOnlyAlertOnce(true)
-            setSound(null)
-            setVibrate(null)
-            setLights(0, 0, 0)
-            setDefaults(0)
-        }
-
-        return builder.build()
-    }
-
 
     fun createNotificationChannel(
         @StringRes nameResourceId: Int,
@@ -177,12 +103,16 @@ class NotificationUtils(
      * the streaming service (Start/Stop, Mute/Unmute, Exit) and consistent
      * foreground attributes. The PendingIntents are provided by the caller so
      * this utility remains stateless.
+     *
+     * The notification is always ongoing because the service stays in the
+     * foreground from onCreate() until Exit. On Android 13 and below this
+     * prevents user dismissal; on Android 14+ the system lets users swipe it
+     * away, which we intentionally respect (Exit stays available in-app).
      */
     fun createServiceNotification(
         title: String?,
         content: String?,
         @DrawableRes iconResourceId: Int,
-        isForeground: Boolean,
         showStart: Boolean,
         showStop: Boolean,
         startPending: PendingIntent?,
@@ -192,7 +122,7 @@ class NotificationUtils(
         exitPending: PendingIntent?,
         openPending: PendingIntent?
     ): Notification {
-            val builder = NotificationCompat.Builder(service, channelId).apply {
+        val builder = NotificationCompat.Builder(service, channelId).apply {
             setSmallIcon(iconResourceId)
             // Avoid duplicating the app label in the expanded view. If the
             // provided title differs from the application label, use it as the
@@ -214,17 +144,13 @@ class NotificationUtils(
             }
             setContentIntent(openPending)
 
-            if (isForeground) {
-                priority = NotificationCompat.PRIORITY_HIGH
-                setOngoing(true)
-                setAutoCancel(false)
-                setShowWhen(true)
-                setCategory(NotificationCompat.CATEGORY_SERVICE)
-                setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                setLocalOnly(true)
-            } else {
-                setOngoing(false)
-            }
+            priority = NotificationCompat.PRIORITY_HIGH
+            setOngoing(true)
+            setAutoCancel(false)
+            setShowWhen(true)
+            setCategory(NotificationCompat.CATEGORY_SERVICE)
+            setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            setLocalOnly(true)
 
             if (showStop && stopPending != null) addAction(iconResourceId, "Stop", stopPending)
             if (showStart && startPending != null) addAction(iconResourceId, "Start", startPending)

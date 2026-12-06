@@ -260,6 +260,11 @@ class CameraStreamerService : StreamerService<ISingleStreamer>(
             Log.w(TAG, "Failed to create custom notification channel: ${t.message}")
         }
 
+        // Prepare cached PendingIntents before building onCreateNotification()
+        // for startForeground(); otherwise createDefaultNotification() hits
+        // UninitializedPropertyAccessException on the lateinit PendingIntents.
+        initNotificationPendingIntents()
+
         // Call startForeground as early as possible. Use a conservative try/catch
         // and fallbacks so we always call startForeground quickly after
         // startForegroundService() to avoid ANRs.
@@ -279,26 +284,34 @@ class CameraStreamerService : StreamerService<ISingleStreamer>(
                 startForeground(1001, onCreateNotification())
             }
         } catch (t: Throwable) {
+            Log.w(TAG, "Primary startForeground failed, falling back to minimal notification", t)
             // Fallback: try a minimal startForeground() using a simple notification
             try {
                 val minimal = NotificationCompat.Builder(this, channelId)
                     .setSmallIcon(notificationIconResourceId)
                     .setContentTitle(getString(R.string.service_notification_title))
                     .setContentText(getString(R.string.service_notification_text_created))
+                    .setOngoing(true)
                     .setOnlyAlertOnce(true)
                     .setSound(null)
                     .build()
-                startForeground(1001, minimal)
-            } catch (_: Throwable) {
-                // If fallback fails, there's not much we can do; service will log exceptions
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    ServiceCompat.startForeground(
+                        this,
+                        1001,
+                        minimal,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                    )
+                } else {
+                    startForeground(1001, minimal)
+                }
+            } catch (fallbackError: Throwable) {
+                Log.e(TAG, "Fallback startForeground failed", fallbackError)
             }
         }
 
         Log.i(TAG, "CameraStreamerService created and configured for background camera access")
-
-        // Prepare cached PendingIntents for notification actions so updates don't
-        // cancel/recreate them which sometimes causes the UI to render a disabled state.
-        initNotificationPendingIntents()
 
         // Register rotation provider off the main thread to avoid blocking onCreate()
         serviceScope.launch(Dispatchers.Default) {
@@ -954,14 +967,10 @@ class CameraStreamerService : StreamerService<ISingleStreamer>(
         // the collapsed header where appropriate via NotificationUtils.
         val finalContentText = contentWithBitrate
         
-        val isFg = status == StreamStatus.STREAMING || status == StreamStatus.CONNECTING
-
         val notification = customNotificationUtils.createServiceNotification(
             title = title,
             content = finalContentText,
             iconResourceId = notificationIconResourceId,
-            // Keep foreground during STREAMING and CONNECTING (includes reconnection)
-            isForeground = isFg,
             showStart = showStart,
             showStop = showStop,
             startPending = startPendingIntent,
@@ -1154,7 +1163,6 @@ class CameraStreamerService : StreamerService<ISingleStreamer>(
             title = getString(R.string.service_notification_title),
             content = content,
             iconResourceId = notificationIconResourceId,
-            isForeground = true,
             showStart = true,
             showStop = false,
             startPending = startPendingIntent,
@@ -2037,7 +2045,6 @@ class CameraStreamerService : StreamerService<ISingleStreamer>(
             title = getString(R.string.service_notification_title),
             content = getString(R.string.status_streaming),
             iconResourceId = notificationIconResourceId,
-            isForeground = true,
             showStart = false,
             showStop = true,
             startPending = startPendingIntent,
@@ -2060,7 +2067,6 @@ class CameraStreamerService : StreamerService<ISingleStreamer>(
             title = getString(R.string.service_notification_title),
             content = errorMessage,
             iconResourceId = notificationIconResourceId,
-            isForeground = false,
             showStart = true,
             showStop = false,
             startPending = startPendingIntent,
@@ -2083,7 +2089,6 @@ class CameraStreamerService : StreamerService<ISingleStreamer>(
             title = getString(R.string.service_notification_title),
             content = getString(R.string.status_not_streaming),
             iconResourceId = notificationIconResourceId,
-            isForeground = false,
             showStart = true,
             showStop = false,
             startPending = startPendingIntent,
