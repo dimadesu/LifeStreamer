@@ -60,7 +60,7 @@ class MicrophoneAudioSource(
 
         private fun isNonBtExternalInputType(type: Int): Boolean {
             return type == AudioDeviceInfo.TYPE_USB_DEVICE ||
-                type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+                type == ScoOrchestrator.TYPE_USB_HEADSET ||
                 type == AudioDeviceInfo.TYPE_USB_ACCESSORY ||
                 type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
                 type == AudioDeviceInfo.TYPE_LINE_ANALOG ||

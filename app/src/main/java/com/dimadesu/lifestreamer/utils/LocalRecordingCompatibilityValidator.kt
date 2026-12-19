@@ -11,6 +11,7 @@ import io.github.thibaultbee.streampack.core.elements.endpoints.MediaContainerTy
  * recording container format, returning a human-readable error message when incompatible.
  */
 object LocalRecordingCompatibilityValidator {
+    private const val MIMETYPE_VIDEO_AV1 = "video/av01"
 
     private val VIDEO_CODECS_BY_CONTAINER: Map<MediaContainerType, Set<String>> = mapOf(
         MediaContainerType.TS to setOf(
@@ -28,7 +29,7 @@ object LocalRecordingCompatibilityValidator {
             MediaFormat.MIMETYPE_VIDEO_AVC,
             MediaFormat.MIMETYPE_VIDEO_HEVC,
             MediaFormat.MIMETYPE_VIDEO_VP9,
-            MediaFormat.MIMETYPE_VIDEO_AV1
+            MIMETYPE_VIDEO_AV1
         ),
         MediaContainerType.WEBM to setOf(
             MediaFormat.MIMETYPE_VIDEO_VP8,
@@ -179,7 +180,7 @@ object LocalRecordingCompatibilityValidator {
         MediaFormat.MIMETYPE_VIDEO_HEVC -> "H.265"
         MediaFormat.MIMETYPE_VIDEO_VP9 -> "VP9"
         MediaFormat.MIMETYPE_VIDEO_VP8 -> "VP8"
-        MediaFormat.MIMETYPE_VIDEO_AV1 -> "AV1"
+        MIMETYPE_VIDEO_AV1 -> "AV1"
         MediaFormat.MIMETYPE_VIDEO_H263 -> "H.263"
         MediaFormat.MIMETYPE_AUDIO_AAC -> "AAC"
         MediaFormat.MIMETYPE_AUDIO_OPUS -> "Opus"

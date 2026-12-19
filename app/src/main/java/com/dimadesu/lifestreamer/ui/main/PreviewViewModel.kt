@@ -33,7 +33,6 @@ import android.os.SystemClock
 import android.util.Log
 import android.util.Range
 import android.util.Rational
-import androidx.annotation.RequiresApi
 import androidx.annotation.RequiresPermission
 import androidx.core.app.ActivityCompat
 import androidx.databinding.Bindable
@@ -127,11 +126,9 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.video.VideoFrameMetadataListener
+import androidx.core.content.ContextCompat
 
-@RequiresApi(Build.VERSION_CODES.O)
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-
-
 class PreviewViewModel(private val application: Application) : ObservableViewModel() {
     private val storageRepository = DataStoreRepository(application, application.dataStore)
     private val localRecordingConfigStateFlow = storageRepository.localRecordingConfigFlow.stateIn(
@@ -1277,14 +1274,13 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
      * Bind to the CameraStreamerService for background streaming.
      * This handles both starting a new service and reconnecting to an existing one.
      */
-    @RequiresApi(Build.VERSION_CODES.O)
     private fun bindToStreamerService() {
         Log.i(TAG, "Binding to CameraStreamerService...")
 
         // Start the service explicitly so it runs independently of binding
         // If service is already running, this will just reconnect to it
         val serviceIntent = Intent(application, CameraStreamerService::class.java)
-        application.startForegroundService(serviceIntent)
+        ContextCompat.startForegroundService(application, serviceIntent)
         Log.i(TAG, "Started/reconnected to CameraStreamerService as independent foreground service")
 
         // Create custom service connection to get both streamer and service
@@ -4861,7 +4857,11 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                 // Get actual system audio source from AudioManager (what HAL is really using)
                 val actualSystemSource = ourConfig?.let { config ->
                     val clientSource = config.clientAudioSource
-                    val actualSource = config.audioSource
+                    val actualSource = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        config.audioSource
+                    } else {
+                        clientSource
+                    }
 
                     val clientName = getAudioSourceName(clientSource)
                     val actualName = getAudioSourceName(actualSource)
@@ -4897,20 +4897,30 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                         actualChannelMask = systemFormat.channelMask
                         actualFormat = systemFormat.encoding
 
-                        // Check both clientEffects (requested) and effects (actual)
-                        // Try effects first (what's actually running), fall back to clientEffects if not available
-                        val effectsToCheck = try {
-                            ourConfig.effects
-                        } catch (e: Exception) {
-                            ourConfig.clientEffects
+                        val effectsToCheck = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            try {
+                                ourConfig.effects
+                            } catch (e: Exception) {
+                                ourConfig.clientEffects
+                            }
+                        } else {
+                            null
                         }
 
-                        hasNS = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_NS }
-                        hasAEC = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_AEC }
-                        hasAGC = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_AGC }
+                        if (effectsToCheck != null) {
+                            hasNS = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_NS }
+                            hasAEC = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_AEC }
+                            hasAGC = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_AGC }
+                        }
                         hasActiveRecording = true
 
-                        Log.d(TAG, "Audio config from system: SR=$actualSampleRate, CH=$actualChannelMask, FMT=$actualFormat, Routed=$routedDeviceDisplay, Effects: NS=$hasNS, AEC=$hasAEC, AGC=$hasAGC (from ${effectsToCheck.size} effects)")
+                        Log.d(
+                            TAG,
+                            "Audio config from system: SR=$actualSampleRate, CH=$actualChannelMask, " +
+                                "FMT=$actualFormat, Routed=$routedDeviceDisplay, Effects: NS=$hasNS, AEC=$hasAEC, " +
+                                "AGC=$hasAGC " +
+                                if (effectsToCheck != null) "(from ${effectsToCheck.size} effects)" else ""
+                        )
                     } catch (e: Exception) {
                         Log.w(TAG, "Failed to get audio effects and format: ${e.message}")
                     }
@@ -4981,9 +4991,9 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
         private fun formatAudioDevice(device: android.media.AudioDeviceInfo): String {
             val typeLabel = when (device.type) {
                 android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "BT SCO"
-                android.media.AudioDeviceInfo.TYPE_BLE_HEADSET -> "BT LE"
+                com.dimadesu.lifestreamer.audio.ScoOrchestrator.TYPE_BLE_HEADSET -> "BT LE"
                 android.media.AudioDeviceInfo.TYPE_USB_DEVICE,
-                android.media.AudioDeviceInfo.TYPE_USB_HEADSET,
+                com.dimadesu.lifestreamer.audio.ScoOrchestrator.TYPE_USB_HEADSET,
                 android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY -> "USB"
                 android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired"
                 android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC -> "Built-in"

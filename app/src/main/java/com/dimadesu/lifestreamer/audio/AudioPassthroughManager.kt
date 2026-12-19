@@ -12,6 +12,7 @@ import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.os.Build
 import android.util.Log
 
 /**
@@ -176,7 +177,7 @@ class AudioPassthroughManager(
                 else -> AudioFormat.CHANNEL_OUT_STEREO // Default to stereo
             }
             
-            audioTrack = AudioTrack.Builder()
+            val audioTrackBuilder = AudioTrack.Builder()
                 .setAudioAttributes(audioAttributes)
                 .setAudioFormat(
                     AudioFormat.Builder()
@@ -187,8 +188,10 @@ class AudioPassthroughManager(
                 )
                 .setBufferSizeInBytes(bufferSize)
                 .setTransferMode(AudioTrack.MODE_STREAM)
-                .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
-                .build()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                audioTrackBuilder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+            }
+            audioTrack = audioTrackBuilder.build()
             
             // Communication device / SCO routing and AudioManager.mode are owned centrally by
             // BluetoothAudioManager / ScoOrchestrator; passthrough only manages AudioRecord

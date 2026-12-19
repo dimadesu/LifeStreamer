@@ -228,12 +228,14 @@ class ProfileLevelDisplay(private val context: Context) {
                 put(VP9Profile1, context.getString(R.string.video_profile_vp9_profile1))
                 put(VP9Profile2, context.getString(R.string.video_profile_vp9_profile2))
                 put(VP9Profile2HDR, context.getString(R.string.video_profile_vp9_profile2_hdr10))
+                put(VP9Profile3, context.getString(R.string.video_profile_vp9_profile3))
+                put(VP9Profile3HDR, context.getString(R.string.video_profile_vp9_profile3_hdr10))
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 put(
                     VP9Profile2HDR10Plus,
                     context.getString(R.string.video_profile_vp9_profile2_hrd10plus)
                 )
-                put(VP9Profile3, context.getString(R.string.video_profile_vp9_profile3))
-                put(VP9Profile3HDR, context.getString(R.string.video_profile_vp9_profile3_hdr10))
                 put(
                     VP9Profile3HDR10Plus,
                     context.getString(R.string.video_profile_vp9_profile3_hdr10plus)
