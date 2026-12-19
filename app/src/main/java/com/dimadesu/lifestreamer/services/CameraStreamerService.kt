@@ -1127,6 +1127,7 @@ class CameraStreamerService : StreamerService<ISingleStreamer>(
     /**
      * Acquire wake lock to prevent audio silencing and ensure stable background recording
      */
+    @SuppressLint("WakelockTimeout")
     private fun acquireWakeLock() {
         if (wakeLock == null) {
             // Use PARTIAL_WAKE_LOCK for better compatibility across Android versions
@@ -1202,6 +1203,7 @@ class CameraStreamerService : StreamerService<ISingleStreamer>(
      * Acquire network wake lock to prevent network throttling in background
      * Especially important for SRT streaming
      */
+    @SuppressLint("WakelockTimeout")
     private fun acquireNetworkWakeLock() {
         if (networkWakeLock == null) {
             networkWakeLock = powerManager.newWakeLock(

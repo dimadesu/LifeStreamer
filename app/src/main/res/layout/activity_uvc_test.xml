@@ -4,7 +4,6 @@
   xmlns:tools="http://schemas.android.com/tools"
   android:layout_width="match_parent"
   android:layout_height="match_parent"
-  android:background="@android:color/black"
   android:fitsSystemWindows="true"
   android:orientation="vertical">
 
@@ -23,7 +22,8 @@
 
   <RelativeLayout
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="@android:color/black">
 
     <com.serenegiant.widget.AspectRatioTextureView
       android:id="@+id/viewMainPreview"

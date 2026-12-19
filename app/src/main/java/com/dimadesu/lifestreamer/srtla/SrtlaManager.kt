@@ -1,5 +1,6 @@
 package com.dimadesu.lifestreamer.srtla
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.util.Log
 import com.dimadesu.bondbunny.NativeSrtlaJni
@@ -38,6 +39,7 @@ import kotlinx.coroutines.withContext
  * SrtlaManager.stop()
  * ```
  */
+@SuppressLint("StaticFieldLeak")
 object SrtlaManager {
 
     private const val TAG = "SrtlaManager"
