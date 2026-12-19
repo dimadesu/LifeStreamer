@@ -772,7 +772,11 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
         // when quickly going to settings and back (StreamPack fix 78f1dc28c)
         requestCameraAndMicrophonePermissions()
 
-        if (PermissionManager.hasPermissions(requireContext(), Manifest.permission.CAMERA)) {
+        if (ContextCompat.checkSelfPermission(
+                requireContext(),
+                Manifest.permission.CAMERA
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
             // FIRST: Restore orientation lock if streaming, BEFORE restarting preview
             // Get saved orientation from Service (source of truth)
             val currentStatus = previewViewModel.streamStatus.value
