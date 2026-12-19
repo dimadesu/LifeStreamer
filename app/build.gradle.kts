@@ -95,6 +95,7 @@ dependencies {
     implementation(libs.streampack.srt)
 
     implementation(libs.uvc.android)
+    @Suppress("UseTomlInstead")
     implementation("com.dimadesu.bondbunny:srtla-lib")
     implementation(libs.gson)
 
