@@ -203,9 +203,7 @@ class ProfileLevelDisplay(private val context: Context) {
             HEVCProfileMain to context.getString(R.string.video_profile_main),
             HEVCProfileMain10 to context.getString(R.string.video_profile_main10)
         ).apply {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                put(HEVCProfileMain10HDR10, context.getString(R.string.video_profile_main10_hdr10))
-            }
+            put(HEVCProfileMain10HDR10, context.getString(R.string.video_profile_main10_hdr10))
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 put(HEVCProfileMainStill, context.getString(R.string.video_profile_main_still))
@@ -223,14 +221,12 @@ class ProfileLevelDisplay(private val context: Context) {
 
     private val vp9ProfileNameMap =
         mutableMapOf<Int, String>().apply {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                put(VP9Profile0, context.getString(R.string.video_profile_vp9_profile0))
-                put(VP9Profile1, context.getString(R.string.video_profile_vp9_profile1))
-                put(VP9Profile2, context.getString(R.string.video_profile_vp9_profile2))
-                put(VP9Profile2HDR, context.getString(R.string.video_profile_vp9_profile2_hdr10))
-                put(VP9Profile3, context.getString(R.string.video_profile_vp9_profile3))
-                put(VP9Profile3HDR, context.getString(R.string.video_profile_vp9_profile3_hdr10))
-            }
+            put(VP9Profile0, context.getString(R.string.video_profile_vp9_profile0))
+            put(VP9Profile1, context.getString(R.string.video_profile_vp9_profile1))
+            put(VP9Profile2, context.getString(R.string.video_profile_vp9_profile2))
+            put(VP9Profile2HDR, context.getString(R.string.video_profile_vp9_profile2_hdr10))
+            put(VP9Profile3, context.getString(R.string.video_profile_vp9_profile3))
+            put(VP9Profile3HDR, context.getString(R.string.video_profile_vp9_profile3_hdr10))
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 put(
                     VP9Profile2HDR10Plus,
@@ -338,16 +334,15 @@ class ProfileLevelDisplay(private val context: Context) {
 
     private val vp9LevelNameMap =
         mutableMapOf<Int, String>().apply {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                putAll(
-                    mapOf(
-                        VP9Level1 to context.getString(R.string.video_level_1),
-                        VP9Level11 to context.getString(R.string.video_level_11),
-                        VP9Level2 to context.getString(R.string.video_level_2),
-                        VP9Level21 to context.getString(R.string.video_level_21),
-                        VP9Level3 to context.getString(R.string.video_level_3),
-                        VP9Level31 to context.getString(R.string.video_level_31),
-                        VP9Level4 to context.getString(R.string.video_level_4),
+            putAll(
+                mapOf(
+                    VP9Level1 to context.getString(R.string.video_level_1),
+                    VP9Level11 to context.getString(R.string.video_level_11),
+                    VP9Level2 to context.getString(R.string.video_level_2),
+                    VP9Level21 to context.getString(R.string.video_level_21),
+                    VP9Level3 to context.getString(R.string.video_level_3),
+                    VP9Level31 to context.getString(R.string.video_level_31),
+                    VP9Level4 to context.getString(R.string.video_level_4),
                         VP9Level41 to context.getString(R.string.video_level_41),
                         VP9Level5 to context.getString(R.string.video_level_5),
                         VP9Level51 to context.getString(R.string.video_level_51),
@@ -355,9 +350,8 @@ class ProfileLevelDisplay(private val context: Context) {
                         VP9Level6 to context.getString(R.string.video_level_6),
                         VP9Level61 to context.getString(R.string.video_level_61),
                         VP9Level62 to context.getString(R.string.video_level_62),
-                    )
                 )
-            }
+            )
         }
 
     private val av1LevelNameMap =

@@ -343,10 +343,8 @@ class MicrophoneAudioSource(
 
     private fun getTimestampInUs(record: AudioRecord): Long {
         var timestamp = -1L
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            if (record.getTimestamp(audioTimestamp, AudioTimestamp.TIMEBASE_MONOTONIC) == AudioRecord.SUCCESS) {
-                timestamp = audioTimestamp.nanoTime / 1000L
-            }
+        if (record.getTimestamp(audioTimestamp, AudioTimestamp.TIMEBASE_MONOTONIC) == AudioRecord.SUCCESS) {
+            timestamp = audioTimestamp.nanoTime / 1000L
         }
         if (timestamp < 0) {
             timestamp = TimeUtils.currentTime()

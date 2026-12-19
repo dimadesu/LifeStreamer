@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">LifeStreamer</string>
 
     <string name="action_settings">Settings</string>
@@ -20,8 +20,8 @@
 
     <!-- Stream status labels -->
     <string name="status_not_streaming">Not streaming</string>
-    <string name="status_starting">Starting...</string>
-    <string name="status_connecting">Connecting...</string>
+    <string name="status_starting">Starting&#8230;</string>
+    <string name="status_connecting">Connecting&#8230;</string>
     <string name="status_streaming">Live</string>
     <string name="status_error">Error</string>
 
@@ -282,7 +282,7 @@
     <string name="video_encoder_h265">HEVC/H.265</string>
     <string name="video_encoder_vp9">VP9</string>
     <string name="video_encoder_vp8">VP8</string>
-    <string name="video_encoder_av1">AV1</string>
+    <string name="video_encoder_av1" tools:ignore="Typos">AV1</string>
     <string name="video_encoder_h263">H.263</string>
     <string name="audio_encoder_aac">AAC</string>
     <string name="audio_encoder_opus">Opus</string>
@@ -324,10 +324,10 @@
     <string name="video_profile_vp9_profile3_hdr10">Profile 3 HDR10</string>
     <string name="video_profile_vp9_profile3_hdr10plus">Profile 3 HDR10Plus</string>
 
-    <string name="video_level_1">Level1</string>
+    <string name="video_level_1" tools:ignore="Typos">Level1</string>
     <string name="video_level_1b">Level1b</string>
     <string name="video_level_10">Level10</string>
-    <string name="video_level_11">Level11</string>
+    <string name="video_level_11" tools:ignore="Typos">Level11</string>
     <string name="video_level_12">Level12</string>
     <string name="video_level_13">Level13</string>
     <string name="video_level_2">Level2</string>
@@ -367,8 +367,8 @@
     <string name="video_level_version2">Version 2</string>
     <string name="video_level_version3">Version 3</string>
 
-    <string name="video_level_main_level1">MainLevel1</string>
-    <string name="video_level_high_level1">HighLevel1</string>
+    <string name="video_level_main_level1" tools:ignore="Typos">MainLevel1</string>
+    <string name="video_level_high_level1" tools:ignore="Typos">HighLevel1</string>
     <string name="video_level_main_level2">MainLevel2</string>
     <string name="video_level_high_level2">HighLevel2</string>
     <string name="video_level_main_level21">MainLevel21</string>

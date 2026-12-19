@@ -911,15 +911,11 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
                 if (permissions.contains(Manifest.permission.RECORD_AUDIO)) {
                     try {
                         val appOpsManager = requireContext().getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-                        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                            appOpsManager.checkOpNoThrow(
-                                AppOpsManager.OPSTR_RECORD_AUDIO,
-                                android.os.Process.myUid(),
-                                requireContext().packageName
-                            )
-                        } else {
-                            AppOpsManager.MODE_ALLOWED
-                        }
+                        val mode = appOpsManager.checkOpNoThrow(
+                            AppOpsManager.OPSTR_RECORD_AUDIO,
+                            android.os.Process.myUid(),
+                            requireContext().packageName
+                        )
                         Log.i(TAG, "RECORD_AUDIO AppOps mode: $mode (${if (mode == AppOpsManager.MODE_ALLOWED) "ALLOWED" else "BLOCKED"})")
                     } catch (e: Exception) {
                         Log.w(TAG, "Failed to check RECORD_AUDIO AppOps", e)
