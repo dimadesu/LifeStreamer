@@ -38,7 +38,7 @@
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:layout_centerInParent="true"
-      android:text="Connect USB Camera"
+      android:text="@string/activity_uvc_test_text_01"
       android:textColor="@android:color/white"
       android:textSize="20sp" />
 

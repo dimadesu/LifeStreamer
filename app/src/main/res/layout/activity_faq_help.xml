@@ -16,7 +16,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="Frequently Asked Questions"
+      android:text="@string/activity_faq_help_text_01"
       android:textSize="28sp"
       android:textStyle="bold"
       android:paddingBottom="16dp" />
@@ -24,7 +24,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="Chat?"
+      android:text="@string/activity_faq_help_text_02"
       android:textSize="20sp"
       android:textStyle="bold"
       android:paddingTop="8dp"
@@ -33,7 +33,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="There are existing chat apps for Android like Stream Buddy. I suggest you do side-by-side view with LifeStramer and chat app if your phone has this feature or use 2nd phone for chat."
+      android:text="@string/activity_faq_help_text_03"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:paddingBottom="16dp" />
@@ -41,7 +41,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="Overlays?"
+      android:text="@string/activity_faq_help_text_04"
       android:textSize="20sp"
       android:textStyle="bold"
       android:paddingTop="8dp"
@@ -50,7 +50,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="I highly recommend adding overlays in OBS that restreams SRT."
+      android:text="@string/activity_faq_help_text_05"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:paddingBottom="16dp" />

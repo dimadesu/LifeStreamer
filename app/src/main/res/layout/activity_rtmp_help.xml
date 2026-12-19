@@ -16,7 +16,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="How to use RTMP as source"
+      android:text="@string/activity_rtmp_help_text_01"
       android:textSize="28sp"
       android:textStyle="bold"
       android:paddingBottom="16dp" />
@@ -24,7 +24,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="What is RTMP source?"
+      android:text="@string/activity_rtmp_help_text_02"
       android:textSize="20sp"
       android:textStyle="bold"
       android:paddingTop="8dp"
@@ -33,7 +33,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="RTMP as source feature allows to use an RTMP stream as a video and audio source instead of the device camera and mic."
+      android:text="@string/activity_rtmp_help_text_03"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:paddingBottom="16dp" />
@@ -41,7 +41,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="Configure RTMP URL"
+      android:text="@string/activity_rtmp_help_text_04"
       android:textSize="20sp"
       android:textStyle="bold"
       android:paddingTop="8dp"
@@ -50,7 +50,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="This app uses an RTMP player. Set the RTMP URL in the Settings screen. The RTMP player will later try to open it and play it. Technically, it can play any RTMP URL that it can reach on a local or public network."
+      android:text="@string/activity_rtmp_help_text_05"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:paddingBottom="16dp" />
@@ -58,7 +58,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="RTMP Server"
+      android:text="@string/activity_rtmp_help_text_06"
       android:textSize="20sp"
       android:textStyle="bold"
       android:paddingTop="8dp"
@@ -67,7 +67,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="The LifeStreamer app does not have a built-in RTMP server, but it can use any RTMP server it can reach. For most people, it would make sense to run an RTMP server app like MediaSrvr on the same device and stream something like an action camera over Wi-Fi to the MediaSrvr RTMP server app, and then play that stream with LifeStreamer."
+      android:text="@string/activity_rtmp_help_text_07"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:paddingBottom="16dp" />
@@ -75,7 +75,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="RTMP source button"
+      android:text="@string/activity_rtmp_help_text_08"
       android:textSize="20sp"
       android:textStyle="bold"
       android:paddingTop="8dp"
@@ -84,7 +84,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="In the bottom left corner of the Main screen, there is a button to switch to/from RTMP source. Once pressed, it will try to open the RTMP URL set in the settings. If successful, the app will switch preview and output to RTMP source. If not, it will fall back to a placeholder image."
+      android:text="@string/activity_rtmp_help_text_09"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:paddingBottom="16dp" />
