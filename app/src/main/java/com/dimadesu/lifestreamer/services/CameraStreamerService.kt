@@ -1,5 +1,6 @@
 package com.dimadesu.lifestreamer.services
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.content.Context
 import android.content.Intent
@@ -228,6 +229,7 @@ class CameraStreamerService : StreamerService<ISingleStreamer>(
     /**
      * Override onCreate to use both camera and mediaProjection service types
      */
+    @SuppressLint("MissingSuperCall")
     override fun onCreate() {
         // We intentionally avoid calling super.onCreate() here because the base
         // StreamerService starts a foreground service with the mediaProjection type
