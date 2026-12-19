@@ -53,6 +53,7 @@ import com.dimadesu.lifestreamer.models.StreamOrientation
 import com.dimadesu.lifestreamer.models.StreamStatus
 import com.dimadesu.lifestreamer.utils.DialogUtils
 import com.dimadesu.lifestreamer.utils.PermissionManager
+import com.dimadesu.lifestreamer.utils.NetworkUtils
 import io.github.thibaultbee.streampack.core.interfaces.IStreamer
 import io.github.thibaultbee.streampack.core.interfaces.IWithVideoSource
 import io.github.thibaultbee.streampack.core.elements.sources.video.IPreviewableSource
@@ -74,6 +75,7 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
     // This allows us to restore the exact same orientation when returning from background
     private var rememberedLockedOrientation: Int? = null
     private var rememberedRotation: Int? = null
+    private var pendingLocalNetworkRtmpIndex: Int? = null
 
     // MediaProjection permission launcher - connects to MediaProjectionHelper
     private lateinit var mediaProjectionLauncher: ActivityResultLauncher<Intent>
@@ -113,7 +115,7 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
                 previewViewModel.rtmpAudioExplanationShown = true
                 val rtmpIndex = previewViewModel.pendingRtmpIndex ?: return@setFragmentResultListener
                 previewViewModel.pendingRtmpIndex = null
-                previewViewModel.toggleVideoSource(mediaProjectionLauncher, rtmpIndex = rtmpIndex)
+                toggleVideoSourceWithExplanation(rtmpIndex)
             }
         }
 
@@ -1077,6 +1079,18 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
         }
     }
 
+    private val requestLocalNetworkPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val rtmpIndex = pendingLocalNetworkRtmpIndex
+        pendingLocalNetworkRtmpIndex = null
+        if (granted && rtmpIndex != null) {
+            toggleVideoSourceWithExplanation(rtmpIndex)
+        } else if (rtmpIndex != null) {
+            showPermissionError(NetworkUtils.ACCESS_LOCAL_NETWORK)
+        }
+    }
+
     @SuppressLint("MissingPermission")
     private val requestCameraAndMicrophonePermissionsLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -1192,7 +1206,24 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
      * Toggle RTMP video source. Uses direct ExoPlayer audio capture without requiring MediaProjection.
      */
     private fun toggleVideoSourceWithExplanation(rtmpIndex: Int) {
-        previewViewModel.toggleVideoSource(mediaProjectionLauncher, rtmpIndex = rtmpIndex)
+        lifecycleScope.launch {
+            val isSwitchingToSource = previewViewModel.activeRtmpIndex.value != rtmpIndex
+            if (
+                isSwitchingToSource &&
+                previewViewModel.rtmpSourceRequiresLocalNetworkPermission(rtmpIndex) &&
+                ContextCompat.checkSelfPermission(
+                    requireContext(),
+                    NetworkUtils.ACCESS_LOCAL_NETWORK
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                pendingLocalNetworkRtmpIndex = rtmpIndex
+                requestLocalNetworkPermissionLauncher.launch(
+                    NetworkUtils.ACCESS_LOCAL_NETWORK
+                )
+            } else {
+                previewViewModel.toggleVideoSource(mediaProjectionLauncher, rtmpIndex = rtmpIndex)
+            }
+        }
     }
 
     /**

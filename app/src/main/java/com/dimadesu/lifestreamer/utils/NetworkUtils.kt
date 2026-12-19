@@ -1,6 +1,8 @@
 package com.dimadesu.lifestreamer.utils
 
 object NetworkUtils {
+    const val ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+
     fun isLocalHost(host: String): Boolean {
         val cleanHost = host
             .trim()

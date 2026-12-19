@@ -180,10 +180,7 @@ class DataStoreRepository(
                 NetworkUtils.isLocalHost(host)
             }
             EndpointType.SRTLA -> {
-                val host = preferences[
-                    stringPreferencesKey(context.getString(R.string.srtla_receiver_host_key))
-                ] ?: context.getString(R.string.default_srtla_receiver_host)
-                NetworkUtils.isLocalHost(host)
+                true
             }
             EndpointType.RTMP -> {
                 val url = preferences[

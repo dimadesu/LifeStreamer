@@ -386,11 +386,17 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                 )
             } ?: false
             if (usesLocalEndpoint || usesLocalRtmpSource) {
-                permissions.add(Manifest.permission.ACCESS_LOCAL_NETWORK)
+                permissions.add(NetworkUtils.ACCESS_LOCAL_NETWORK)
             }
         }
 
         return permissions
+    }
+
+    suspend fun rtmpSourceRequiresLocalNetworkPermission(index: Int): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return false
+        val sourceUrl = storageRepository.rtmpSourceUrlFlow(index).first()
+        return NetworkUtils.isLocalHost(sourceUrl.toUri().host.orEmpty())
     }
 
     /**
