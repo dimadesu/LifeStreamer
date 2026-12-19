@@ -15,7 +15,7 @@ android {
         applicationId = "com.dimadesu.lifestreamer"
 
         minSdk = 24
-        targetSdk = 36
+        targetSdk = 37
         compileSdk = 37
 
         versionCode = 53

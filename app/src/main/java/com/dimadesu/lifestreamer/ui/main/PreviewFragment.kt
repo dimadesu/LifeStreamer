@@ -126,7 +126,9 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
                 StreamStatus.NOT_STREAMING, StreamStatus.ERROR -> {
                     // Start streaming
                     Log.d(TAG, "Starting stream...")
-                    startStreamIfPermissions(previewViewModel.requiredPermissions)
+                    lifecycleScope.launch {
+                        startStreamIfPermissions(previewViewModel.requiredPermissions())
+                    }
                 }
                 StreamStatus.STARTING, StreamStatus.CONNECTING, StreamStatus.STREAMING -> {
                     // Stop streaming or cancel connection attempt
