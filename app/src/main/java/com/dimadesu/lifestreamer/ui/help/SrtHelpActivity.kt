@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import com.dimadesu.lifestreamer.databinding.ActivitySrtHelpBinding
+import com.dimadesu.lifestreamer.ui.applySystemBarAndCutoutPadding
 
 class SrtHelpActivity : AppCompatActivity() {
     private lateinit var binding: ActivitySrtHelpBinding
@@ -13,6 +14,7 @@ class SrtHelpActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivitySrtHelpBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.applySystemBarAndCutoutPadding()
 
         // Enable back button in action bar
         supportActionBar?.setDisplayHomeAsUpEnabled(true)

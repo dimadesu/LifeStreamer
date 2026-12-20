@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import com.dimadesu.lifestreamer.databinding.ActivityFaqHelpBinding
+import com.dimadesu.lifestreamer.ui.applySystemBarAndCutoutPadding
 
 class FaqHelpActivity : AppCompatActivity() {
     private lateinit var binding: ActivityFaqHelpBinding
@@ -13,6 +14,7 @@ class FaqHelpActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityFaqHelpBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.applySystemBarAndCutoutPadding()
 
         // Enable back button in action bar
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
