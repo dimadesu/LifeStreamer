@@ -21,6 +21,7 @@ import android.util.Log
 import android.view.Menu
 import android.view.MenuInflater
 import android.widget.PopupMenu
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import com.dimadesu.lifestreamer.R
 import com.dimadesu.lifestreamer.databinding.MainActivityBinding
@@ -37,6 +38,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: MainActivityBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
         // Notification Quit starts a new activity when none is running.
