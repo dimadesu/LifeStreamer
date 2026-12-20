@@ -24,6 +24,7 @@ import com.serenegiant.usb.Size;
 import com.serenegiant.usb.USBMonitor;
 import com.dimadesu.lifestreamer.R;
 import com.dimadesu.lifestreamer.databinding.ActivityUvcTestBinding;
+import com.dimadesu.lifestreamer.ui.WindowInsetsKt;
 
 import android.os.SystemClock;
 import android.util.Log;
@@ -75,6 +76,12 @@ public class UvcTestActivity extends AppCompatActivity {
 
         mBinding = ActivityUvcTestBinding.inflate(getLayoutInflater());
         setContentView(mBinding.getRoot());
+        WindowInsetsKt.applySystemBarAndCutoutPadding(
+                mBinding.appBarLayout, true, true, true, false);
+        WindowInsetsKt.applySystemBarAndCutoutPadding(
+                mBinding.tvConnectUSBCameraTip, true, false, true, true);
+        WindowInsetsKt.applySystemBarAndCutoutPadding(
+                mBinding.tvVideoRecordTime, true, false, true, true);
 
         setSupportActionBar(mBinding.toolbar);
         if (getSupportActionBar() != null) {
