@@ -51,6 +51,7 @@ import com.dimadesu.lifestreamer.R
 import com.dimadesu.lifestreamer.databinding.MainFragmentBinding
 import com.dimadesu.lifestreamer.models.StreamOrientation
 import com.dimadesu.lifestreamer.models.StreamStatus
+import com.dimadesu.lifestreamer.ui.applySystemBarAndCutoutPadding
 import com.dimadesu.lifestreamer.utils.DialogUtils
 import com.dimadesu.lifestreamer.utils.PermissionManager
 import com.dimadesu.lifestreamer.utils.NetworkUtils
@@ -93,6 +94,14 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
         binding = MainFragmentBinding.inflate(inflater, container, false)
         binding.lifecycleOwner = this
         binding.viewmodel = previewViewModel
+        binding.sourceButtonsScrollView.applySystemBarAndCutoutPadding()
+        binding.bitrateStatusLayout.applySystemBarAndCutoutPadding()
+        binding.audioSourceLayout.applySystemBarAndCutoutPadding()
+        binding.audioLevelContainer.applySystemBarAndCutoutPadding()
+        binding.srtlaStatsScrollView.applySystemBarAndCutoutPadding()
+        binding.liveButton.applySystemBarAndCutoutPadding()
+        binding.settingsScrollView.applySystemBarAndCutoutPadding()
+        binding.audioDebugOverlay.applySystemBarAndCutoutPadding()
         bindProperties()
         return binding.root
     }

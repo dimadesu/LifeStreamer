@@ -33,6 +33,7 @@ import com.dimadesu.lifestreamer.ui.help.KnownIssuesActivity
 import com.dimadesu.lifestreamer.ui.help.RtmpHelpActivity
 import com.dimadesu.lifestreamer.ui.help.SrtHelpActivity
 import com.dimadesu.lifestreamer.ui.help.UvcHelpActivity
+import com.dimadesu.lifestreamer.ui.applySystemBarAndCutoutPadding
 
 class MainActivity : AppCompatActivity() {
     private lateinit var binding: MainActivityBinding
@@ -51,6 +52,7 @@ class MainActivity : AppCompatActivity() {
 
         binding = MainActivityBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.actions.applySystemBarAndCutoutPadding()
 
         // Note: Permissions (Camera, Microphone, Notifications) are requested by PreviewFragment.
         // Bluetooth permissions are requested on-demand when user taps the BT mic toggle.

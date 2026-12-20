@@ -168,6 +168,7 @@
 
         <!-- Scrollable single column layout for all buttons -->
         <ScrollView
+            android:id="@+id/sourceButtonsScrollView"
             android:layout_width="wrap_content"
             android:layout_height="0dp"
             android:layout_marginTop="76dp"
