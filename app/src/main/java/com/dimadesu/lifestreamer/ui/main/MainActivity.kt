@@ -21,7 +21,6 @@ import android.util.Log
 import android.view.Menu
 import android.view.MenuInflater
 import android.widget.PopupMenu
-import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import com.dimadesu.lifestreamer.R
 import com.dimadesu.lifestreamer.databinding.MainActivityBinding
@@ -34,12 +33,13 @@ import com.dimadesu.lifestreamer.ui.help.RtmpHelpActivity
 import com.dimadesu.lifestreamer.ui.help.SrtHelpActivity
 import com.dimadesu.lifestreamer.ui.help.UvcHelpActivity
 import com.dimadesu.lifestreamer.ui.applySystemBarAndCutoutPadding
+import com.dimadesu.lifestreamer.ui.enableEdgeToEdgeForDarkBackground
 
 class MainActivity : AppCompatActivity() {
     private lateinit var binding: MainActivityBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableEdgeToEdgeForDarkBackground()
         super.onCreate(savedInstanceState)
 
         // Notification Quit starts a new activity when none is running.

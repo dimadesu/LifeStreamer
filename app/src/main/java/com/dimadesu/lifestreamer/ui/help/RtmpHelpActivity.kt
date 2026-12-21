@@ -1,16 +1,16 @@
 package com.dimadesu.lifestreamer.ui.help
 
 import android.os.Bundle
-import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import com.dimadesu.lifestreamer.databinding.ActivityRtmpHelpBinding
 import com.dimadesu.lifestreamer.ui.applySystemBarAndCutoutPadding
+import com.dimadesu.lifestreamer.ui.enableEdgeToEdgeForDarkBackground
 
 class RtmpHelpActivity : AppCompatActivity() {
     private lateinit var binding: ActivityRtmpHelpBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableEdgeToEdgeForDarkBackground()
         super.onCreate(savedInstanceState)
         binding = ActivityRtmpHelpBinding.inflate(layoutInflater)
         setContentView(binding.root)
