@@ -909,7 +909,7 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
         }
     }
 
-    private fun startStreamIfPermissions(permissions: List<String>) {
+    private suspend fun startStreamIfPermissions(permissions: List<String>) {
         when {
             PermissionManager.hasPermissions(
                 requireContext(), *permissions.toTypedArray()
@@ -935,7 +935,14 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
                     }
                 }
                 
-                startStream()
+                if (previewViewModel.ensureStreamerServiceStarted()) {
+                    startStream()
+                } else {
+                    showError(
+                        "Streaming service unavailable",
+                        "The camera service could not start. Check camera and microphone permissions."
+                    )
+                }
             }
 
             else -> {
@@ -1035,18 +1042,18 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
         }
 
+        lifecycleScope.launch {
+            if (previewViewModel.ensureStreamerServiceStarted()) {
+                inflateStreamerPreview()
+                previewViewModel.initializeVideoSource()
+                previewViewModel.loadAvailableCameras()
+            }
+        }
+
         when {
             PermissionManager.hasPermissions(
                 requireContext(), *permissionsToCheck.toTypedArray()
-            ) -> {
-                inflateStreamerPreview()
-                // Don't call configureAudio() here - it will be handled by service connection
-                // when the service is ready and only if not already streaming
-                // previewViewModel.configureAudio()
-                previewViewModel.initializeVideoSource()
-                // Load available cameras for button creation
-                previewViewModel.loadAvailableCameras()
-            }
+            ) -> Unit
 
             shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) -> {
                 showPermissionError(Manifest.permission.RECORD_AUDIO)
@@ -1082,7 +1089,16 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
         }.map { it.first }
 
         if (missingPermissions.isEmpty()) {
-            startStream()
+            lifecycleScope.launch {
+                if (previewViewModel.ensureStreamerServiceStarted()) {
+                    startStream()
+                } else {
+                    showPermissionError(
+                        Manifest.permission.CAMERA,
+                        Manifest.permission.RECORD_AUDIO
+                    )
+                }
+            }
         } else {
             showPermissionError(*missingPermissions.toTypedArray())
         }
@@ -1108,16 +1124,25 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
             !it.second
         }.map { it.first }
 
-        if (permissions[Manifest.permission.CAMERA] == true) {
-            inflateStreamerPreview()
-            previewViewModel.initializeVideoSource()
-            // Load available cameras for button creation
-            previewViewModel.loadAvailableCameras()
-        }
         if (permissions[Manifest.permission.RECORD_AUDIO] == true) {
             // Apply any pending audio config now that permission is granted
             previewViewModel.applyPendingAudioConfig()
             Log.d(TAG, "RECORD_AUDIO permission granted - applying pending audio config")
+        }
+        if (
+            PermissionManager.hasPermissions(
+                requireContext(),
+                Manifest.permission.CAMERA,
+                Manifest.permission.RECORD_AUDIO
+            )
+        ) {
+            lifecycleScope.launch {
+                if (previewViewModel.ensureStreamerServiceStarted()) {
+                    inflateStreamerPreview()
+                    previewViewModel.initializeVideoSource()
+                    previewViewModel.loadAvailableCameras()
+                }
+            }
         }
         // POST_NOTIFICATIONS is optional for preview; if granted, we can create
         // or update our notification channel. If not granted, continue normally.

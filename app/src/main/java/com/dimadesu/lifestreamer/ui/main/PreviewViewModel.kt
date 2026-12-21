@@ -674,9 +674,6 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
     val availableCamerasLiveData: LiveData<List<CameraInfo>> = _availableCamerasLiveData
 
     init {
-        // Bind to streaming service for background streaming capability
-        bindToStreamerService()
-
         // Try to recover a MediaProjection token from a still-running
         // MediaProjectionService (e.g. after the user swiped the UI from recents
         // but the foreground service survived).
@@ -687,18 +684,6 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
             }
         }
 
-        // Initialize LiveData flows
-        viewModelScope.launch {
-            serviceReadyFlow.collect { isReady ->
-                if (isReady && serviceStreamer != null) {
-                    Log.i(TAG, "Service ready and serviceStreamer available - initializing sources")
-                    initializeStreamerSources()
-                } else {
-                    Log.i(TAG, "Service ready: $isReady, serviceStreamer: ${serviceStreamer != null}")
-                }
-            }
-        }
-        
         // Observe audio source type changes from DataStore (e.g., from Settings activity)
         // This applies changes in real-time without waiting for fragment resume
         viewModelScope.launch {
@@ -1292,16 +1277,43 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
      * Bind to the CameraStreamerService for background streaming.
      * This handles both starting a new service and reconnecting to an existing one.
      */
-    private fun bindToStreamerService() {
+    suspend fun ensureStreamerServiceStarted(): Boolean {
+        if (_serviceReady.value && serviceStreamer != null) {
+            return true
+        }
+
+        val missingPermissions = listOf(
+            Manifest.permission.CAMERA,
+            Manifest.permission.RECORD_AUDIO
+        ).filter {
+            ContextCompat.checkSelfPermission(application, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missingPermissions.isNotEmpty()) {
+            Log.i(
+                TAG,
+                "Deferring CameraStreamerService until permissions are granted: " +
+                    missingPermissions.joinToString()
+            )
+            return false
+        }
+
+        if (!bindToStreamerService()) {
+            return false
+        }
+        return withTimeoutOrNull(SERVICE_CONNECTION_TIMEOUT_MS) {
+            _serviceReady.first { it && serviceStreamer != null }
+        } == true
+    }
+
+    private fun bindToStreamerService(): Boolean {
+        if (serviceConnection != null || _serviceReady.value) {
+            Log.d(TAG, "CameraStreamerService connection is already starting or ready")
+            return true
+        }
+
         Log.i(TAG, "Binding to CameraStreamerService...")
 
-        // Start the service explicitly so it runs independently of binding
-        // If service is already running, this will just reconnect to it
         val serviceIntent = Intent(application, CameraStreamerService::class.java)
-        ContextCompat.startForegroundService(application, serviceIntent)
-        Log.i(TAG, "Started/reconnected to CameraStreamerService as independent foreground service")
-
-        // Create custom service connection to get both streamer and service
         val connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
                 if (binder is CameraStreamerService.CameraStreamerServiceBinder) {
@@ -1387,7 +1399,6 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                         Log.w(TAG, "Failed to observe passthrough running state: ${t.message}")
                     }
                     streamerFlow.value = serviceStreamer
-                    _serviceReady.value = true
                     // Collect service-provided stream status and map it to ViewModel status
                     try {
                         val svcStatusFlow = binder.serviceStreamStatus()
@@ -1487,8 +1498,24 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                             
                             // Set up audio level monitoring callback
                             setupAudioLevelMonitoring()
-                            
-                    Log.i(TAG, "CameraStreamerService connected and ready - streaming state: ${binder.streamer.isStreamingFlow.value}")
+
+                    viewModelScope.launch {
+                        try {
+                            initializeStreamerSources()
+                            _serviceReady.value = true
+                            Log.i(
+                                TAG,
+                                "CameraStreamerService connected and initialized - " +
+                                    "streaming state: ${binder.streamer.isStreamingFlow.value}"
+                            )
+                        } catch (t: Throwable) {
+                            Log.e(TAG, "Failed to initialize CameraStreamerService", t)
+                            _streamerErrorLiveData.postValue(
+                                "Unable to initialize streaming service: " +
+                                    (t.message ?: t.javaClass.simpleName)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -1505,9 +1532,31 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
             }
         }
 
-        // Use manual binding with custom connection - reuse the same intent
-        application.bindService(serviceIntent, connection, Context.BIND_AUTO_CREATE)
         serviceConnection = connection
+        try {
+            // This method is called from the visible permission flow. Waiting for camera
+            // and microphone grants gives the FGS while-in-use capability on Android 14+.
+            ContextCompat.startForegroundService(application, serviceIntent)
+            val bound = application.bindService(
+                serviceIntent,
+                connection,
+                Context.BIND_AUTO_CREATE
+            )
+            if (!bound) {
+                serviceConnection = null
+                Log.e(TAG, "Failed to bind to CameraStreamerService")
+                _streamerErrorLiveData.postValue("Streaming service is unavailable")
+                return false
+            }
+            return true
+        } catch (t: Throwable) {
+            serviceConnection = null
+            Log.e(TAG, "Failed to start CameraStreamerService", t)
+            _streamerErrorLiveData.postValue(
+                "Unable to start streaming service: ${t.message ?: t.javaClass.simpleName}"
+            )
+            return false
+        }
     }
 
     /**
@@ -5075,6 +5124,7 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
 
     companion object {
         private const val TAG = "PreviewViewModel"
+        private const val SERVICE_CONNECTION_TIMEOUT_MS = 5_000L
 
         private fun formatAudioDevice(device: android.media.AudioDeviceInfo): String {
             val typeLabel = when (device.type) {
