@@ -1107,6 +1107,9 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
     private val requestLocalNetworkPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
+        if (granted) {
+            previewViewModel.reconcileLocalNetworkServices()
+        }
         val rtmpIndex = pendingLocalNetworkRtmpIndex
         pendingLocalNetworkRtmpIndex = null
         if (granted && rtmpIndex != null) {

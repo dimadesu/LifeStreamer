@@ -16,12 +16,16 @@
 package com.dimadesu.lifestreamer.ui.settings
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
+import android.os.Build
 import android.os.Bundle
 import android.text.InputFilter
 import android.text.InputType
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
@@ -36,6 +40,7 @@ import com.dimadesu.lifestreamer.data.storage.PreferencesDataStoreAdapter
 import com.dimadesu.lifestreamer.models.EndpointFactory
 import com.dimadesu.lifestreamer.models.EndpointType
 import com.dimadesu.lifestreamer.utils.DialogUtils
+import com.dimadesu.lifestreamer.utils.NetworkUtils
 import com.dimadesu.lifestreamer.utils.ProfileLevelDisplay
 import com.dimadesu.lifestreamer.utils.StreamerInfoFactory
 import com.dimadesu.lifestreamer.utils.dataStore
@@ -54,6 +59,13 @@ class SettingsFragment : PreferenceFragmentCompat() {
     private lateinit var localRecordingSettingsController: LocalRecordingSettingsController
     private val profileLevelDisplay by lazy { ProfileLevelDisplay(requireContext()) }
     private val storageRepository by lazy { DataStoreRepository(requireContext(), requireContext().dataStore) }
+    private val localNetworkPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            findPreferenceSafe<SwitchPreference>(R.string.moblink_enabled_key)?.isChecked = true
+        }
+    }
 
     /**
      * Safe preference finder that logs error if preference not found instead of crashing
@@ -674,6 +686,24 @@ class SettingsFragment : PreferenceFragmentCompat() {
             ?.setOnBindEditTextListener { editText ->
                 editText.inputType = InputType.TYPE_CLASS_NUMBER
                 editText.filters = arrayOf(InputFilter.LengthFilter(5))
+            }
+
+        findPreferenceSafe<SwitchPreference>(R.string.moblink_enabled_key)
+            ?.setOnPreferenceChangeListener { _, newValue ->
+                val enabled = newValue as Boolean
+                if (
+                    enabled &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN &&
+                    ContextCompat.checkSelfPermission(
+                        requireContext(),
+                        NetworkUtils.ACCESS_LOCAL_NETWORK
+                    ) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    localNetworkPermissionLauncher.launch(NetworkUtils.ACCESS_LOCAL_NETWORK)
+                    false
+                } else {
+                    true
+                }
             }
 
         val currentEndpointType = EndpointType.fromId(endpointTypePreference.value?.toInt() ?: 0)
