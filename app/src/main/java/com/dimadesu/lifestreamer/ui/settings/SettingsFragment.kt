@@ -64,6 +64,8 @@ class SettingsFragment : PreferenceFragmentCompat() {
     ) { granted ->
         if (granted) {
             findPreferenceSafe<SwitchPreference>(R.string.moblink_enabled_key)?.isChecked = true
+        } else {
+            DialogUtils.showLocalNetworkPermissionAlertDialog(requireContext())
         }
     }
 

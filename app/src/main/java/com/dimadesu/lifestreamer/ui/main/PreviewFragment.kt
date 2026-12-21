@@ -714,7 +714,11 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
 
     private fun showPermissionError(vararg permissions: String) {
         Log.e(TAG, "Permission not granted: ${permissions.joinToString { ", " }}")
-        DialogUtils.showPermissionAlertDialog(requireContext())
+        if (permissions.contains(NetworkUtils.ACCESS_LOCAL_NETWORK)) {
+            DialogUtils.showLocalNetworkPermissionAlertDialog(requireContext())
+        } else {
+            DialogUtils.showPermissionAlertDialog(requireContext())
+        }
     }
 
     private fun showError(title: String, message: String) {

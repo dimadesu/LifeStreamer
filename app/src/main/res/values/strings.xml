@@ -44,8 +44,10 @@
     <string name="live">Start Live</string>
     <string name="stop">Stop</string>
 
-    <string name="permission">Permission</string>
-    <string name="permission_not_granted">To function properly, StreamPack needs your permission.</string>
+    <string name="permission">Permission required</string>
+    <string name="permission_not_granted">LifeStreamer needs the requested permission to use this feature.</string>
+    <string name="local_network_permission">Local network access permission required</string>
+    <string name="local_network_permission_not_granted">LifeStreamer needs local network access to connect to local RTMP/SRT endpoints or Wi-Fi devices, and to use Moblink relays.</string>
     <string name="mute_unmute_microphone">Mute unmute microphone</string>
 
     <!-- Settings -->
