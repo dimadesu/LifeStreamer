@@ -16,14 +16,19 @@
 package com.dimadesu.lifestreamer.ui.settings
 
 import android.os.Bundle
+import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import com.dimadesu.lifestreamer.R
+import com.dimadesu.lifestreamer.ui.applySystemBarAndCutoutPadding
+import com.dimadesu.lifestreamer.ui.enableEdgeToEdgeForDarkBackground
 
 class SettingsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdgeForDarkBackground()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.settings_activity)
+        findViewById<View>(R.id.settingsRoot).applySystemBarAndCutoutPadding()
         if (savedInstanceState == null) {
             supportFragmentManager
                 .beginTransaction()
