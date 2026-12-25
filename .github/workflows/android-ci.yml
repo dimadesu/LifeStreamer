@@ -48,7 +48,7 @@ jobs:
             "cmake;3.22.1" > /dev/null
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           # Temporary: android-ci.yml is not on main yet, and setup-gradle defaults to
           # read-only on pull_request events. Remove this once merged to main so PRs
