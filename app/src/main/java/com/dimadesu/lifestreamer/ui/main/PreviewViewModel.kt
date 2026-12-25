@@ -1889,14 +1889,16 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                 try {
                     svc.criticalErrors.collect { errorMessage ->
                         Log.w(TAG, "Critical error from service: $errorMessage")
-                        
-                        // Critical errors from notification starts should trigger reconnection
-                        // regardless of userStoppedManually flag (it's a new start attempt)
-                        // Only skip if already reconnecting
-                        if (service?.isReconnecting?.value != true) {
+
+                        // A deliberate stop closes the endpoint and can emit "Connection lost"
+                        // through the same channel. Never turn that close error into a new start.
+                        if (svc.userStoppedManually.value) {
+                            Log.i(
+                                TAG,
+                                "Ignoring critical error after manual stop: $errorMessage"
+                            )
+                        } else if (svc.isReconnecting.value != true) {
                             Log.i(TAG, "Triggering reconnection due to service critical error (notification start failure)")
-                            // Reset userStoppedManually since this is a new start attempt from notification
-                            service?.clearUserStoppedManually()
                             handleDisconnection(errorMessage, isInitialConnection = true)
                         } else {
                             Log.d(TAG, "Skipping reconnection trigger - already reconnecting")
