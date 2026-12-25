@@ -46,11 +46,6 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
-        with:
-          # Temporary: android-ci.yml is not on main yet, and setup-gradle defaults to
-          # read-only on pull_request events. Remove this once merged to main so PRs
-          # read the shared main cache without writing branch caches.
-          cache-read-only: false
 
       - name: Run lint, unit tests, and debug build
         timeout-minutes: 15
