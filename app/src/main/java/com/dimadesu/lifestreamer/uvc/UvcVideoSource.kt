@@ -473,7 +473,7 @@ class UvcVideoSource(
                     outputSurfaceOutput = SurfaceOutput(
                         targetSurface = surface,
                         targetResolution = Size(width, height),
-                        targetRotation = 0,
+                        targetRotation = Surface.ROTATION_0,
                         isStreaming = { _isStreamingFlow.value },
                         sourceResolution = Size(width, height),
                         needMirroring = false,
@@ -502,7 +502,7 @@ class UvcVideoSource(
                     previewSurfaceOutput = SurfaceOutput(
                         targetSurface = surface,
                         targetResolution = Size(width, height),
-                        targetRotation = 0,
+                        targetRotation = Surface.ROTATION_0,
                         isStreaming = { _isPreviewingFlow.value },
                         sourceResolution = Size(width, height),
                         needMirroring = false,

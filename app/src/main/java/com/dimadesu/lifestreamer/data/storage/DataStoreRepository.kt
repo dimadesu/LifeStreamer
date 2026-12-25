@@ -3,9 +3,9 @@ package com.dimadesu.lifestreamer.data.storage
 import android.content.Context
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
-import android.net.Uri
 import android.util.Range
 import android.util.Size
+import androidx.core.net.toUri
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -186,7 +186,7 @@ class DataStoreRepository(
                 val url = preferences[
                     stringPreferencesKey(context.getString(R.string.rtmp_server_url_key))
                 ] ?: context.getString(R.string.default_rtmp_url)
-                NetworkUtils.isLocalHost(Uri.parse(url).host.orEmpty())
+                NetworkUtils.isLocalHost(url.toUri().host.orEmpty())
             }
             else -> false
         }

@@ -1,6 +1,5 @@
 package com.dimadesu.lifestreamer.ui.settings
 
-import android.graphics.Color
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -10,6 +9,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreference
+import androidx.core.graphics.toColorInt
 import com.dimadesu.lifestreamer.R
 import com.dimadesu.lifestreamer.models.EndpointType
 import com.dimadesu.lifestreamer.models.FileExtension
@@ -157,7 +157,7 @@ class LocalRecordingSettingsController(
             val titleText = ctx.getString(R.string.local_recording_warning_title)
             val coloredTitle = SpannableString(titleText).apply {
                 setSpan(
-                    ForegroundColorSpan(Color.parseColor("#D32F2F")),
+                    ForegroundColorSpan("#D32F2F".toColorInt()),
                     0,
                     length,
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE

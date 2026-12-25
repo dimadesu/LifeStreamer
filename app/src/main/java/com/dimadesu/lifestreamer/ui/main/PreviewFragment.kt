@@ -29,7 +29,6 @@ import io.github.thibaultbee.streampack.core.interfaces.setCameraId
 import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.Build
@@ -43,6 +42,9 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresPermission
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
+import androidx.core.view.isNotEmpty
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
@@ -172,9 +174,14 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
                 startActivity(launchIntent)
             } else {
                 try {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")))
+                    startActivity(Intent(Intent.ACTION_VIEW, "market://details?id=$pkg".toUri()))
                 } catch (e: android.content.ActivityNotFoundException) {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$pkg")))
+                    startActivity(
+                        Intent(
+                            Intent.ACTION_VIEW,
+                            "https://play.google.com/store/apps/details?id=$pkg".toUri()
+                        )
+                    )
                 }
             }
         }
@@ -777,7 +784,7 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
     override fun onResume() {
         super.onResume()
         previewViewModel.onUiResumed()
-        if (binding.srtlaStatsView.visibility == View.VISIBLE) {
+        if (binding.srtlaStatsView.isVisible) {
             binding.srtlaStatsView.startStatsUpdates()
         }
         Log.d(TAG, "onResume() - app returning to foreground, preview should already be active")
@@ -1024,6 +1031,15 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
                 val selectedId = cameraIds[which]
                 lifecycleScope.launch {
                     try {
+                        if (
+                            ContextCompat.checkSelfPermission(
+                                ctx,
+                                Manifest.permission.CAMERA
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            showPermissionError(Manifest.permission.CAMERA)
+                            return@launch
+                        }
                         (previewViewModel.streamer as? IWithVideoSource)?.setCameraId(selectedId)
                         // Update button text to show chosen camera and orientation
                         binding.switchSourceButton.contentDescription = items[which]
@@ -1227,7 +1243,7 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
     private fun updateCameraButtonsVisibility() {
         val showControls = previewViewModel.showCameraControls.value ?: true
         binding.cameraButtonsContainer.visibility = if (showControls && 
-            binding.cameraButtonsContainer.childCount > 0) {
+            binding.cameraButtonsContainer.isNotEmpty()) {
             android.view.View.VISIBLE
         } else {
             android.view.View.GONE
@@ -1281,7 +1297,7 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
 
         for (i in 2..maxIndex) {
             val button = android.widget.Button(requireContext()).apply {
-                text = "RTMP SRC $i"
+                text = getString(R.string.rtmp_source_button_numbered, i)
                 layoutParams = android.widget.LinearLayout.LayoutParams(
                     android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
                     android.widget.LinearLayout.LayoutParams.WRAP_CONTENT

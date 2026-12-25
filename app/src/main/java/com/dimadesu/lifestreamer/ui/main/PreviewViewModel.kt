@@ -4743,13 +4743,26 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
         val settings = videoSource.settings
         // Set optical stabilization first
         // Do not set both video and optical stabilization at the same time
+        if (
+            ContextCompat.checkSelfPermission(
+                application,
+                Manifest.permission.CAMERA
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            logMissingPermission(Manifest.permission.CAMERA)
+            return
+        }
         viewModelScope.launch {
-            if (settings.isActiveFlow.value) {
-                if (settings.stabilization.isOpticalAvailable) {
-                    settings.stabilization.setIsEnableOptical(true)
-                } else {
-                    settings.stabilization.setIsEnableVideo(true)
+            try {
+                if (settings.isActiveFlow.value) {
+                    if (settings.stabilization.isOpticalAvailable) {
+                        settings.stabilization.setIsEnableOptical(true)
+                    } else {
+                        settings.stabilization.setIsEnableVideo(true)
+                    }
                 }
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Cannot configure stabilization without CAMERA permission", e)
             }
         }
 
@@ -5151,15 +5164,16 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
         private const val SERVICE_CONNECTION_TIMEOUT_MS = 5_000L
 
         private fun formatAudioDevice(device: android.media.AudioDeviceInfo): String {
-            val typeLabel = when (device.type) {
-                android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "BT SCO"
-                com.dimadesu.lifestreamer.audio.ScoOrchestrator.TYPE_BLE_HEADSET -> "BT LE"
-                android.media.AudioDeviceInfo.TYPE_USB_DEVICE,
-                com.dimadesu.lifestreamer.audio.ScoOrchestrator.TYPE_USB_HEADSET,
-                android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY -> "USB"
-                android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired"
-                android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC -> "Built-in"
-                else -> "Type ${device.type}"
+            val type = device.type
+            val typeLabel = when {
+                type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "BT SCO"
+                type == com.dimadesu.lifestreamer.audio.ScoOrchestrator.TYPE_BLE_HEADSET -> "BT LE"
+                type == android.media.AudioDeviceInfo.TYPE_USB_DEVICE ||
+                    type == com.dimadesu.lifestreamer.audio.ScoOrchestrator.TYPE_USB_HEADSET ||
+                    type == android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY -> "USB"
+                type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired"
+                type == android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC -> "Built-in"
+                else -> "Type $type"
             }
             val name = try { device.productName?.toString()?.trim() } catch (_: Throwable) { null }
             return if (!name.isNullOrEmpty() && !name.equals(typeLabel, ignoreCase = true)) {

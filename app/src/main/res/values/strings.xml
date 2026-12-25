@@ -59,7 +59,6 @@
     <!-- Video -->
     <string name="video">Video</string>
 
-    <string name="video_enable">Enable</string>
     <string name="video_enable_key">video_enabled_key</string>
 
     <string name="video_settings_key">video_settings_key</string>
@@ -445,9 +444,6 @@
     <string name="menu_uvc_test_text_02">Video Format</string>
     <string name="menu_uvc_test_text_03">Safely Eject</string>
 
-    <string name="rtmp_audio_explanation_title">ExoPlayer Audio Capture</string>
-    <string name="rtmp_audio_explanation_message">LifeStreamer uses ExoPlayer to playback RTMP or SRT streams. App needs your permission to capture ExoPlayer audio output.\n\nNew Android versions ask to choose a single app or the entire device for video capture. This choice has no effect on audio capture.\n\nLifeStreamer records only its own (ExoPlayer) audio and nothing else for RTMP source.</string>
-    <string name="switch_camera_source">Switch camera source</string>
     <string name="turn_on_off_torch">Turn on/off torch</string>
     <string name="set_white_balance">Set white balance</string>
     <string name="set_exposure_compensation">Set exposure compensation</string>
@@ -470,11 +466,23 @@
     <string name="audio_byte_format_float">Float</string>
     <string name="audio_profile">Profile</string>
     <string name="audio_source_type">Audio source (try VC if USB audio is too loud/noisy)</string>
-    <string name="default_srt_server_stream_passphrase" />
     <string name="rtmp_server_video_target_bitrate">Video target bitrate (kb/s)</string>
     <string name="rtmp_server_video_min_bitrate">Video minimum bitrate (kb/s)</string>
     <string name="rtmp_source_key">rtmp_source_key</string>
     <string name="local_recording_warning_key">local_recording_warning_key</string>
-    <string name="video_level_23">Level23</string>
     <string name="stream_orientation_summary">%s</string>
+    <string name="audio_debug_source_heading">AUDIO SOURCE</string>
+    <string name="audio_debug_source_hint">Try VOICE_COMMUNICATION\nif USB audio is too loud</string>
+    <string name="audio_debug_system_state_heading">ACTUAL SYSTEM STATE</string>
+    <string name="rtmp_source_button_label">RTMP SRC</string>
+    <string name="rtmp_source_button_numbered">RTMP SRC %1$d</string>
+    <string name="rtmp_server_button_label">RTMP SRVR</string>
+    <string name="uvc_source_button_label">USB SRC</string>
+    <string name="uvc_test_button_label">USB SRC ⚙️</string>
+    <string name="screen_source_button_label">SCREEN</string>
+    <string name="monitor_audio_button_label">MONITOR 🎤</string>
+    <string name="bluetooth_audio_button_label">🎤</string>
+    <string name="system_audio_button_label">AUDIO OUT</string>
+    <string name="audio_source_button_label">AUDIO SRC</string>
+    <string name="srtla_stats_button_label">SRTLA STATS</string>
 </resources>
