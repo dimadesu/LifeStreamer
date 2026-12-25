@@ -96,14 +96,7 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
         binding = MainFragmentBinding.inflate(inflater, container, false)
         binding.lifecycleOwner = this
         binding.viewmodel = previewViewModel
-        binding.sourceButtonsScrollView.applySystemBarAndCutoutPadding()
-        binding.bitrateStatusLayout.applySystemBarAndCutoutPadding()
-        binding.audioSourceLayout.applySystemBarAndCutoutPadding()
-        binding.audioLevelContainer.applySystemBarAndCutoutPadding()
-        binding.srtlaStatsScrollView.applySystemBarAndCutoutPadding()
-        binding.liveButton.applySystemBarAndCutoutPadding()
-        binding.settingsScrollView.applySystemBarAndCutoutPadding()
-        binding.audioDebugOverlay.applySystemBarAndCutoutPadding()
+        binding.controlsOverlay.applySystemBarAndCutoutPadding()
         bindProperties()
         return binding.root
     }

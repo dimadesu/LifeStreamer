@@ -28,6 +28,17 @@
             app:position="center"
             app:scaleMode="fit" />
 
+        <!-- Overlay container inset for system bars and display cutouts while preview stays edge-to-edge -->
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/controlsOverlay"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:clipToPadding="false"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
+
         <!-- RTMP status message (centered) -->
         <TextView
             android:id="@+id/rtmpStatusText"
@@ -564,5 +575,6 @@
             </LinearLayout>
 
         </ScrollView>
+        </androidx.constraintlayout.widget.ConstraintLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 </layout>
