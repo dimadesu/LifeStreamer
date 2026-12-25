@@ -20,7 +20,6 @@ import android.content.Context
 import android.media.AudioRecord
 import android.media.AudioTimestamp
 import android.media.audiofx.AudioEffect
-import android.os.Build
 import androidx.annotation.RequiresPermission
 // use AudioRecordEffect methods via the class
 import io.github.thibaultbee.streampack.core.elements.sources.audio.AudioSourceConfig
@@ -141,14 +140,12 @@ open class AudioRecordSource : IAudioSourceInternal, IAudioRecordSource {
         // Get timestamp from AudioRecord
         // If we can not get timestamp through getTimestamp, we timestamp audio sample.
         var timestamp: Long = -1
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            if (audioRecord.getTimestamp(
-                    audioTimestamp,
-                    AudioTimestamp.TIMEBASE_MONOTONIC
-                ) == AudioRecord.SUCCESS
-            ) {
-                timestamp = audioTimestamp.nanoTime / 1000 // to us
-            }
+        if (audioRecord.getTimestamp(
+                audioTimestamp,
+                AudioTimestamp.TIMEBASE_MONOTONIC
+            ) == AudioRecord.SUCCESS
+        ) {
+            timestamp = audioTimestamp.nanoTime / 1000 // to us
         }
 
         // Fallback

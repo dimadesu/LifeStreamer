@@ -32,11 +32,14 @@ import com.dimadesu.lifestreamer.ui.help.KnownIssuesActivity
 import com.dimadesu.lifestreamer.ui.help.RtmpHelpActivity
 import com.dimadesu.lifestreamer.ui.help.SrtHelpActivity
 import com.dimadesu.lifestreamer.ui.help.UvcHelpActivity
+import com.dimadesu.lifestreamer.ui.applySystemBarAndCutoutMargin
+import com.dimadesu.lifestreamer.ui.enableEdgeToEdgeForDarkBackground
 
 class MainActivity : AppCompatActivity() {
     private lateinit var binding: MainActivityBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdgeForDarkBackground()
         super.onCreate(savedInstanceState)
 
         // Notification Quit starts a new activity when none is running.
@@ -49,6 +52,12 @@ class MainActivity : AppCompatActivity() {
 
         binding = MainActivityBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.actions.applySystemBarAndCutoutMargin(
+            applyLeft = true,
+            applyTop = true,
+            applyRight = true,
+            applyBottom = false
+        )
 
         // Note: Permissions (Camera, Microphone, Notifications) are requested by PreviewFragment.
         // Bluetooth permissions are requested on-demand when user taps the BT mic toggle.

@@ -38,6 +38,8 @@ class ScoOrchestrator(
 ) : ScoController {
     companion object {
         private const val TAG = "ScoOrchestrator"
+        internal const val TYPE_USB_HEADSET = 22
+        internal const val TYPE_BLE_HEADSET = 26
 
         /**
          * Returns true if the AudioDeviceInfo type represents a Bluetooth voice/mic headset
@@ -45,7 +47,7 @@ class ScoOrchestrator(
          */
         fun isBluetoothVoiceDeviceType(type: Int): Boolean {
             return type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-                type == AudioDeviceInfo.TYPE_BLE_HEADSET
+                type == TYPE_BLE_HEADSET
         }
 
         /**
@@ -66,7 +68,7 @@ class ScoOrchestrator(
             // Priority 1: USB audio input (last connected wins)
             candidates.lastOrNull { d ->
                 val t = typeOf(d)
-                t == AudioDeviceInfo.TYPE_USB_HEADSET ||
+                t == TYPE_USB_HEADSET ||
                     t == AudioDeviceInfo.TYPE_USB_DEVICE ||
                     t == AudioDeviceInfo.TYPE_USB_ACCESSORY
             }?.let { return it }

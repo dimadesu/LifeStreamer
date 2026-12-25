@@ -5,6 +5,7 @@ import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.util.Range
 import android.util.Size
+import androidx.core.net.toUri
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -18,6 +19,7 @@ import com.dimadesu.lifestreamer.models.FileExtension
 import com.dimadesu.lifestreamer.models.LocalRecordingConfig
 import com.dimadesu.lifestreamer.models.LocalRecordingFormat
 import com.dimadesu.lifestreamer.utils.RecordingFileNameFormatter
+import com.dimadesu.lifestreamer.utils.NetworkUtils
 import com.dimadesu.lifestreamer.utils.createVideoContentUri
 import io.github.thibaultbee.streampack.core.configuration.BitrateRegulatorConfig
 import io.github.thibaultbee.streampack.core.configuration.mediadescriptor.MediaDescriptor
@@ -168,6 +170,27 @@ class DataStoreRepository(
                 ?: EndpointType.SRT.id
         EndpointType.fromId(endpointTypeId)
     }.distinctUntilChanged()
+
+    suspend fun currentEndpointUsesLocalNetwork(): Boolean {
+        val preferences = dataStore.data.first()
+        return when (val endpointType = readEndpointType(preferences)) {
+            EndpointType.SRT -> {
+                val host = preferences[stringPreferencesKey(context.getString(R.string.srt_server_ip_key))]
+                    ?: context.getString(R.string.default_srt_server_url)
+                NetworkUtils.isLocalHost(host)
+            }
+            EndpointType.SRTLA -> {
+                true
+            }
+            EndpointType.RTMP -> {
+                val url = preferences[
+                    stringPreferencesKey(context.getString(R.string.rtmp_server_url_key))
+                ] ?: context.getString(R.string.default_rtmp_url)
+                NetworkUtils.isLocalHost(url.toUri().host.orEmpty())
+            }
+            else -> false
+        }
+    }
 
     /**
      * Pure, side-effect-free flow describing the active local disk recording target, or `null`

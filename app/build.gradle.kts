@@ -15,7 +15,7 @@ android {
         applicationId = "com.dimadesu.lifestreamer"
 
         minSdk = 24
-        targetSdk = 36
+        targetSdk = 37
         compileSdk = 37
 
         versionCode = 53
@@ -47,6 +47,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -87,23 +88,24 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.datastore)
 
-    implementation("io.github.thibaultbee.streampack:streampack-core:3.0.1-SNAPSHOT")
-    implementation("io.github.thibaultbee.streampack:streampack-ui:3.0.1-SNAPSHOT")
-    implementation("io.github.thibaultbee.streampack:streampack-services:3.0.1-SNAPSHOT")
-    implementation("io.github.thibaultbee.streampack:streampack-rtmp:3.0.1-SNAPSHOT")
-    implementation("io.github.thibaultbee.streampack:streampack-srt:3.0.1-SNAPSHOT")
+    implementation(libs.streampack.core)
+    implementation(libs.streampack.ui)
+    implementation(libs.streampack.services)
+    implementation(libs.streampack.rtmp)
+    implementation(libs.streampack.srt)
 
-    implementation("com.herohan:UVCAndroid:1.0.11")
+    implementation(libs.uvc.android)
+    @Suppress("UseTomlInstead")
     implementation("com.dimadesu.bondbunny:srtla-lib")
-    implementation("com.google.code.gson:gson:2.11.0")
+    implementation(libs.gson)
 
-    implementation("androidx.media3:media3-exoplayer:1.8.0")
-    implementation("androidx.media3:media3-ui:1.8.0")
-    implementation("androidx.media3:media3-datasource-rtmp:1.8.0") {
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.ui)
+    implementation(libs.androidx.media3.datasource.rtmp) {
         exclude(group = "io.antmedia", module = "rtmp-client")
     }
     // Use JitPack build from fork with NDK r28c for proper 16KB page alignment
-    implementation("com.github.dimadesu:LibRtmp-Client-for-Android:v3.2.0-16kb-ndk-r28c-v2")
+    implementation(libs.librtmp.client)
 
     testImplementation(libs.junit)
 

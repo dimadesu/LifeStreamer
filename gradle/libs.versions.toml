@@ -12,6 +12,11 @@ lifecycle = "2.11.0"
 preference = "1.2.1"
 datastore = "1.2.1"
 databinding = "9.2.1"
+streampack = "3.0.1-SNAPSHOT"
+uvcAndroid = "1.0.11"
+gson = "2.11.0"
+media3 = "1.8.0"
+libRtmp = "v3.2.0-16kb-ndk-r28c-v2"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -28,6 +33,17 @@ androidx-datastore-preferences = { group = "androidx.datastore", name = "datasto
 androidx-datastore = { group = "androidx.datastore", name = "datastore", version.ref = "datastore" }
 androidx-databinding-common = { group = "androidx.databinding", name = "databinding-common", version.ref = "databinding" }
 kotlin-gradle-plugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
+streampack-core = { group = "io.github.thibaultbee.streampack", name = "streampack-core", version.ref = "streampack" }
+streampack-ui = { group = "io.github.thibaultbee.streampack", name = "streampack-ui", version.ref = "streampack" }
+streampack-services = { group = "io.github.thibaultbee.streampack", name = "streampack-services", version.ref = "streampack" }
+streampack-rtmp = { group = "io.github.thibaultbee.streampack", name = "streampack-rtmp", version.ref = "streampack" }
+streampack-srt = { group = "io.github.thibaultbee.streampack", name = "streampack-srt", version.ref = "streampack" }
+uvc-android = { group = "com.herohan", name = "UVCAndroid", version.ref = "uvcAndroid" }
+gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
+androidx-media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
+androidx-media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "media3" }
+androidx-media3-datasource-rtmp = { group = "androidx.media3", name = "media3-datasource-rtmp", version.ref = "media3" }
+librtmp-client = { group = "com.github.dimadesu", name = "LibRtmp-Client-for-Android", version.ref = "libRtmp" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

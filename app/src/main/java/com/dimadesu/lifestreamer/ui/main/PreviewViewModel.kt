@@ -33,7 +33,6 @@ import android.os.SystemClock
 import android.util.Log
 import android.util.Range
 import android.util.Rational
-import androidx.annotation.RequiresApi
 import androidx.annotation.RequiresPermission
 import androidx.core.app.ActivityCompat
 import androidx.databinding.Bindable
@@ -59,6 +58,7 @@ import com.dimadesu.lifestreamer.utils.dataStore
 import com.dimadesu.lifestreamer.utils.isEmpty
 import com.dimadesu.lifestreamer.utils.setNextCameraId
 import com.dimadesu.lifestreamer.utils.switchBackToFront
+import com.dimadesu.lifestreamer.utils.NetworkUtils
 import com.dimadesu.lifestreamer.utils.ReconnectTimer
 import com.dimadesu.lifestreamer.utils.StreamConfigurationHelper
 import io.github.thibaultbee.streampack.core.elements.sources.video.camera.extensions.cameras
@@ -127,11 +127,10 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.video.VideoFrameMetadataListener
+import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 
-@RequiresApi(Build.VERSION_CODES.O)
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-
-
 class PreviewViewModel(private val application: Application) : ObservableViewModel() {
     private val storageRepository = DataStoreRepository(application, application.dataStore)
     private val localRecordingConfigStateFlow = storageRepository.localRecordingConfigFlow.stateIn(
@@ -367,22 +366,38 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
             return (videoSource as? ICameraSource)?.settings
         }
 
-    val requiredPermissions: List<String>
-        get() {
-            val permissions = mutableListOf<String>()
-            val currentStreamer = serviceStreamer
-            if (currentStreamer?.videoInput?.sourceFlow is ICameraSource) {
-                permissions.add(Manifest.permission.CAMERA)
-            }
-            if (currentStreamer?.audioInput?.sourceFlow?.value is IAudioRecordSource) {
-                permissions.add(Manifest.permission.RECORD_AUDIO)
-            }
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && localRecordingConfigStateFlow.value != null) {
-                permissions.add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-            }
-
-            return permissions
+    suspend fun requiredPermissions(): List<String> {
+        val permissions = mutableListOf<String>()
+        val currentStreamer = serviceStreamer
+        if (currentStreamer?.videoInput?.sourceFlow?.value is ICameraSource || _userToggledUvc.value == true) {
+            permissions.add(Manifest.permission.CAMERA)
         }
+        if (currentStreamer?.audioInput?.sourceFlow?.value is IAudioRecordSource) {
+            permissions.add(Manifest.permission.RECORD_AUDIO)
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && localRecordingConfigStateFlow.value != null) {
+            permissions.add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+            val usesLocalEndpoint = storageRepository.currentEndpointUsesLocalNetwork()
+            val usesLocalRtmpSource = _activeRtmpIndex.value?.let { index ->
+                NetworkUtils.isLocalHost(
+                    storageRepository.rtmpSourceUrlFlow(index).first().toUri().host.orEmpty()
+                )
+            } ?: false
+            if (usesLocalEndpoint || usesLocalRtmpSource) {
+                permissions.add(NetworkUtils.ACCESS_LOCAL_NETWORK)
+            }
+        }
+
+        return permissions
+    }
+
+    suspend fun rtmpSourceRequiresLocalNetworkPermission(index: Int): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return false
+        val sourceUrl = storageRepository.rtmpSourceUrlFlow(index).first()
+        return NetworkUtils.isLocalHost(sourceUrl.toUri().host.orEmpty())
+    }
 
     /**
      * Determines if MediaProjection is required for starting the stream.
@@ -659,9 +674,6 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
     val availableCamerasLiveData: LiveData<List<CameraInfo>> = _availableCamerasLiveData
 
     init {
-        // Bind to streaming service for background streaming capability
-        bindToStreamerService()
-
         // Try to recover a MediaProjection token from a still-running
         // MediaProjectionService (e.g. after the user swiped the UI from recents
         // but the foreground service survived).
@@ -672,18 +684,6 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
             }
         }
 
-        // Initialize LiveData flows
-        viewModelScope.launch {
-            serviceReadyFlow.collect { isReady ->
-                if (isReady && serviceStreamer != null) {
-                    Log.i(TAG, "Service ready and serviceStreamer available - initializing sources")
-                    initializeStreamerSources()
-                } else {
-                    Log.i(TAG, "Service ready: $isReady, serviceStreamer: ${serviceStreamer != null}")
-                }
-            }
-        }
-        
         // Observe audio source type changes from DataStore (e.g., from Settings activity)
         // This applies changes in real-time without waiting for fragment resume
         viewModelScope.launch {
@@ -766,6 +766,20 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
             // Moblink tunnel activation is handled internally by SrtlaManager.
             val srtlaConfig = storageRepository.srtlaConfigFlow.first()
             if (srtlaConfig != null) {
+                if (
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN &&
+                    ContextCompat.checkSelfPermission(
+                        application,
+                        NetworkUtils.ACCESS_LOCAL_NETWORK
+                    ) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    val error = "Cannot start SRTLA: local network permission is required"
+                    Log.w(TAG, error)
+                    if (!shouldSuppressErrors) {
+                        _streamerErrorLiveData.postValue(error)
+                    }
+                    return false
+                }
                 Log.i(TAG, "SRTLA mode: starting embedded SRTLA proxy (${srtlaConfig.receiverHost}:${srtlaConfig.receiverPort})")
                 SrtlaManager.start(getApplication(), srtlaConfig.receiverHost, srtlaConfig.receiverPort, srtlaConfig.listenPort)
             }
@@ -1277,17 +1291,48 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
      * Bind to the CameraStreamerService for background streaming.
      * This handles both starting a new service and reconnecting to an existing one.
      */
-    @RequiresApi(Build.VERSION_CODES.O)
-    private fun bindToStreamerService() {
+    suspend fun ensureStreamerServiceStarted(): Boolean {
+        if (_serviceReady.value && serviceStreamer != null) {
+            service?.reconcileLocalNetworkServices()
+            return true
+        }
+
+        val missingPermissions = listOf(
+            Manifest.permission.CAMERA,
+            Manifest.permission.RECORD_AUDIO
+        ).filter {
+            ContextCompat.checkSelfPermission(application, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missingPermissions.isNotEmpty()) {
+            Log.i(
+                TAG,
+                "Deferring CameraStreamerService until permissions are granted: " +
+                    missingPermissions.joinToString()
+            )
+            return false
+        }
+
+        if (!bindToStreamerService()) {
+            return false
+        }
+        val isReady = withTimeoutOrNull(SERVICE_CONNECTION_TIMEOUT_MS) {
+            _serviceReady.first { it && serviceStreamer != null }
+        } == true
+        if (isReady) {
+            service?.reconcileLocalNetworkServices()
+        }
+        return isReady
+    }
+
+    private fun bindToStreamerService(): Boolean {
+        if (serviceConnection != null || _serviceReady.value) {
+            Log.d(TAG, "CameraStreamerService connection is already starting or ready")
+            return true
+        }
+
         Log.i(TAG, "Binding to CameraStreamerService...")
 
-        // Start the service explicitly so it runs independently of binding
-        // If service is already running, this will just reconnect to it
         val serviceIntent = Intent(application, CameraStreamerService::class.java)
-        application.startForegroundService(serviceIntent)
-        Log.i(TAG, "Started/reconnected to CameraStreamerService as independent foreground service")
-
-        // Create custom service connection to get both streamer and service
         val connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
                 if (binder is CameraStreamerService.CameraStreamerServiceBinder) {
@@ -1373,7 +1418,6 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                         Log.w(TAG, "Failed to observe passthrough running state: ${t.message}")
                     }
                     streamerFlow.value = serviceStreamer
-                    _serviceReady.value = true
                     // Collect service-provided stream status and map it to ViewModel status
                     try {
                         val svcStatusFlow = binder.serviceStreamStatus()
@@ -1473,8 +1517,24 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                             
                             // Set up audio level monitoring callback
                             setupAudioLevelMonitoring()
-                            
-                    Log.i(TAG, "CameraStreamerService connected and ready - streaming state: ${binder.streamer.isStreamingFlow.value}")
+
+                    viewModelScope.launch {
+                        try {
+                            initializeStreamerSources()
+                            _serviceReady.value = true
+                            Log.i(
+                                TAG,
+                                "CameraStreamerService connected and initialized - " +
+                                    "streaming state: ${binder.streamer.isStreamingFlow.value}"
+                            )
+                        } catch (t: Throwable) {
+                            Log.e(TAG, "Failed to initialize CameraStreamerService", t)
+                            _streamerErrorLiveData.postValue(
+                                "Unable to initialize streaming service: " +
+                                    (t.message ?: t.javaClass.simpleName)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -1491,9 +1551,37 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
             }
         }
 
-        // Use manual binding with custom connection - reuse the same intent
-        application.bindService(serviceIntent, connection, Context.BIND_AUTO_CREATE)
         serviceConnection = connection
+        try {
+            // This method is called from the visible permission flow. Waiting for camera
+            // and microphone grants gives the FGS while-in-use capability on Android 14+.
+            ContextCompat.startForegroundService(application, serviceIntent)
+            val bound = application.bindService(
+                serviceIntent,
+                connection,
+                Context.BIND_AUTO_CREATE
+            )
+            if (!bound) {
+                serviceConnection = null
+                Log.e(TAG, "Failed to bind to CameraStreamerService")
+                _streamerErrorLiveData.postValue("Streaming service is unavailable")
+                return false
+            }
+            return true
+        } catch (t: Throwable) {
+            serviceConnection = null
+            Log.e(TAG, "Failed to start CameraStreamerService", t)
+            _streamerErrorLiveData.postValue(
+                "Unable to start streaming service: ${t.message ?: t.javaClass.simpleName}"
+            )
+            return false
+        }
+    }
+
+    fun reconcileLocalNetworkServices() {
+        viewModelScope.launch {
+            service?.reconcileLocalNetworkServices()
+        }
     }
 
     /**
@@ -1802,14 +1890,16 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                 try {
                     svc.criticalErrors.collect { errorMessage ->
                         Log.w(TAG, "Critical error from service: $errorMessage")
-                        
-                        // Critical errors from notification starts should trigger reconnection
-                        // regardless of userStoppedManually flag (it's a new start attempt)
-                        // Only skip if already reconnecting
-                        if (service?.isReconnecting?.value != true) {
+
+                        // A deliberate stop closes the endpoint and can emit "Connection lost"
+                        // through the same channel. Never turn that close error into a new start.
+                        if (svc.userStoppedManually.value) {
+                            Log.i(
+                                TAG,
+                                "Ignoring critical error after manual stop: $errorMessage"
+                            )
+                        } else if (svc.isReconnecting.value != true) {
                             Log.i(TAG, "Triggering reconnection due to service critical error (notification start failure)")
-                            // Reset userStoppedManually since this is a new start attempt from notification
-                            service?.clearUserStoppedManually()
                             handleDisconnection(errorMessage, isInitialConnection = true)
                         } else {
                             Log.d(TAG, "Skipping reconnection trigger - already reconnecting")
@@ -2924,6 +3014,14 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
      * stop capture first and restart it after.
      */
     private suspend fun applyAudioConfigSafely(streamer: io.github.thibaultbee.streampack.core.streamers.single.SingleStreamer, config: io.github.thibaultbee.streampack.core.elements.encoders.AudioCodecConfig) {
+        if (ContextCompat.checkSelfPermission(
+                application,
+                Manifest.permission.RECORD_AUDIO
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            logMissingPermission(Manifest.permission.RECORD_AUDIO)
+            return
+        }
         val wasMonitoring = vuMeterEffect != null
         if (wasMonitoring) disableAudioLevelMonitoring()
         streamer.setAudioConfig(config)
@@ -3633,7 +3731,6 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
         }
     }
 
-    @RequiresPermission(Manifest.permission.CAMERA)
     fun toggleVideoSource(mediaProjectionLauncher: androidx.activity.result.ActivityResultLauncher<Intent>? = null, rtmpIndex: Int = 1) {
         val currentStreamer = serviceStreamer
         if (currentStreamer == null) {
@@ -3711,6 +3808,15 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                 // If this exact RTMP index is active, switch back to camera
                 else -> {
                     Log.i(TAG, "Switching from RTMP $rtmpIndex back to Camera source (streaming: $isCurrentlyStreaming)")
+                    if (ContextCompat.checkSelfPermission(
+                            application,
+                            Manifest.permission.CAMERA
+                        ) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        logMissingPermission(Manifest.permission.CAMERA)
+                        _streamerErrorLiveData.postValue("Camera permission is required")
+                        return@launch
+                    }
 
                     // Mark that user toggled RTMP OFF (back to camera)
                     _activeRtmpIndex.postValue(null)
@@ -4389,6 +4495,14 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
 
     val isFlashAvailable = MutableLiveData(false)
     fun toggleFlash() {
+        if (ContextCompat.checkSelfPermission(
+                application,
+                Manifest.permission.CAMERA
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            logMissingPermission(Manifest.permission.CAMERA)
+            return
+        }
         cameraSettings?.let {
             viewModelScope.launch {
                 try {
@@ -4407,6 +4521,14 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
 
     val isAutoWhiteBalanceAvailable = MutableLiveData(false)
     fun toggleAutoWhiteBalanceMode() {
+        if (ContextCompat.checkSelfPermission(
+                application,
+                Manifest.permission.CAMERA
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            logMissingPermission(Manifest.permission.CAMERA)
+            return
+        }
         cameraSettings?.let { settings ->
             viewModelScope.launch {
                 try {
@@ -4458,6 +4580,14 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
             }
         }
         set(value) {
+            if (ContextCompat.checkSelfPermission(
+                    application,
+                    Manifest.permission.CAMERA
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                logMissingPermission(Manifest.permission.CAMERA)
+                return
+            }
             cameraSettings?.let { settings ->
                 settings.exposure.let {
                     viewModelScope.launch {
@@ -4493,6 +4623,14 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
             }
         }
         set(value) {
+            if (ContextCompat.checkSelfPermission(
+                    application,
+                    Manifest.permission.CAMERA
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                logMissingPermission(Manifest.permission.CAMERA)
+                return
+            }
             cameraSettings?.let { settings ->
                 viewModelScope.launch {
                     try {
@@ -4509,6 +4647,14 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
 
     val isAutoFocusModeAvailable = MutableLiveData(false)
     fun toggleAutoFocusMode() {
+        if (ContextCompat.checkSelfPermission(
+                application,
+                Manifest.permission.CAMERA
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            logMissingPermission(Manifest.permission.CAMERA)
+            return
+        }
         cameraSettings?.let {
             viewModelScope.launch {
                 try {
@@ -4559,6 +4705,14 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
             }
         }
         set(value) {
+            if (ContextCompat.checkSelfPermission(
+                    application,
+                    Manifest.permission.CAMERA
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                logMissingPermission(Manifest.permission.CAMERA)
+                return
+            }
             cameraSettings?.let { settings ->
                 settings.focus.let {
                     viewModelScope.launch {
@@ -4592,13 +4746,26 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
         val settings = videoSource.settings
         // Set optical stabilization first
         // Do not set both video and optical stabilization at the same time
+        if (
+            ContextCompat.checkSelfPermission(
+                application,
+                Manifest.permission.CAMERA
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            logMissingPermission(Manifest.permission.CAMERA)
+            return
+        }
         viewModelScope.launch {
-            if (settings.isActiveFlow.value) {
-                if (settings.stabilization.isOpticalAvailable) {
-                    settings.stabilization.setIsEnableOptical(true)
-                } else {
-                    settings.stabilization.setIsEnableVideo(true)
+            try {
+                if (settings.isActiveFlow.value) {
+                    if (settings.stabilization.isOpticalAvailable) {
+                        settings.stabilization.setIsEnableOptical(true)
+                    } else {
+                        settings.stabilization.setIsEnableVideo(true)
+                    }
                 }
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Cannot configure stabilization without CAMERA permission", e)
             }
         }
 
@@ -4658,8 +4825,6 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
     }
 
     override fun onCleared() {
-        super.onCleared()
-        
         // Clean up audio level monitoring
         disableAudioLevelMonitoring()
         
@@ -4861,7 +5026,11 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                 // Get actual system audio source from AudioManager (what HAL is really using)
                 val actualSystemSource = ourConfig?.let { config ->
                     val clientSource = config.clientAudioSource
-                    val actualSource = config.audioSource
+                    val actualSource = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        config.audioSource
+                    } else {
+                        clientSource
+                    }
 
                     val clientName = getAudioSourceName(clientSource)
                     val actualName = getAudioSourceName(actualSource)
@@ -4897,20 +5066,30 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
                         actualChannelMask = systemFormat.channelMask
                         actualFormat = systemFormat.encoding
 
-                        // Check both clientEffects (requested) and effects (actual)
-                        // Try effects first (what's actually running), fall back to clientEffects if not available
-                        val effectsToCheck = try {
-                            ourConfig.effects
-                        } catch (e: Exception) {
-                            ourConfig.clientEffects
+                        val effectsToCheck = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            try {
+                                ourConfig.effects
+                            } catch (e: Exception) {
+                                ourConfig.clientEffects
+                            }
+                        } else {
+                            null
                         }
 
-                        hasNS = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_NS }
-                        hasAEC = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_AEC }
-                        hasAGC = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_AGC }
+                        if (effectsToCheck != null) {
+                            hasNS = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_NS }
+                            hasAEC = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_AEC }
+                            hasAGC = effectsToCheck.any { it.type == android.media.audiofx.AudioEffect.EFFECT_TYPE_AGC }
+                        }
                         hasActiveRecording = true
 
-                        Log.d(TAG, "Audio config from system: SR=$actualSampleRate, CH=$actualChannelMask, FMT=$actualFormat, Routed=$routedDeviceDisplay, Effects: NS=$hasNS, AEC=$hasAEC, AGC=$hasAGC (from ${effectsToCheck.size} effects)")
+                        Log.d(
+                            TAG,
+                            "Audio config from system: SR=$actualSampleRate, CH=$actualChannelMask, " +
+                                "FMT=$actualFormat, Routed=$routedDeviceDisplay, Effects: NS=$hasNS, AEC=$hasAEC, " +
+                                "AGC=$hasAGC " +
+                                if (effectsToCheck != null) "(from ${effectsToCheck.size} effects)" else ""
+                        )
                     } catch (e: Exception) {
                         Log.w(TAG, "Failed to get audio effects and format: ${e.message}")
                     }
@@ -4975,19 +5154,29 @@ class PreviewViewModel(private val application: Application) : ObservableViewMod
         }
     }
 
+    private fun logMissingPermission(permission: String) {
+        Log.w(
+            TAG,
+            "Permission-sensitive operation skipped: " +
+                "${permission.substringAfterLast('.')} is not granted"
+        )
+    }
+
     companion object {
         private const val TAG = "PreviewViewModel"
+        private const val SERVICE_CONNECTION_TIMEOUT_MS = 5_000L
 
         private fun formatAudioDevice(device: android.media.AudioDeviceInfo): String {
-            val typeLabel = when (device.type) {
-                android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "BT SCO"
-                android.media.AudioDeviceInfo.TYPE_BLE_HEADSET -> "BT LE"
-                android.media.AudioDeviceInfo.TYPE_USB_DEVICE,
-                android.media.AudioDeviceInfo.TYPE_USB_HEADSET,
-                android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY -> "USB"
-                android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired"
-                android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC -> "Built-in"
-                else -> "Type ${device.type}"
+            val type = device.type
+            val typeLabel = when {
+                type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "BT SCO"
+                type == com.dimadesu.lifestreamer.audio.ScoOrchestrator.TYPE_BLE_HEADSET -> "BT LE"
+                type == android.media.AudioDeviceInfo.TYPE_USB_DEVICE ||
+                    type == com.dimadesu.lifestreamer.audio.ScoOrchestrator.TYPE_USB_HEADSET ||
+                    type == android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY -> "USB"
+                type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired"
+                type == android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC -> "Built-in"
+                else -> "Type $type"
             }
             val name = try { device.productName?.toString()?.trim() } catch (_: Throwable) { null }
             return if (!name.isNullOrEmpty() && !name.equals(typeLabel, ignoreCase = true)) {

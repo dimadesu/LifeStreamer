@@ -4,8 +4,6 @@
   xmlns:tools="http://schemas.android.com/tools"
   android:layout_width="match_parent"
   android:layout_height="match_parent"
-  android:background="@android:color/black"
-  android:fitsSystemWindows="true"
   android:orientation="vertical">
 
   <com.google.android.material.appbar.AppBarLayout
@@ -23,7 +21,8 @@
 
   <RelativeLayout
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="@android:color/black">
 
     <com.serenegiant.widget.AspectRatioTextureView
       android:id="@+id/viewMainPreview"
@@ -38,7 +37,7 @@
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:layout_centerInParent="true"
-      android:text="Connect USB Camera"
+      android:text="@string/activity_uvc_test_text_01"
       android:textColor="@android:color/white"
       android:textSize="20sp" />
 

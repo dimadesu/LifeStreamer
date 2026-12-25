@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:app="http://schemas.android.com/apk/res-auto"
+  android:id="@+id/help_scroll_view"
   android:layout_width="match_parent"
   android:layout_height="match_parent"
-  android:fillViewport="true"
-  android:fitsSystemWindows="true">
+  android:fillViewport="true">
 
   <LinearLayout
     android:layout_width="match_parent"
@@ -16,7 +16,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="Known issues and workarounds"
+      android:text="@string/activity_known_issues_text_01"
       android:textSize="28sp"
       android:textStyle="bold"
       android:paddingBottom="16dp" />
@@ -24,7 +24,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="Exclude an app from battery optimisations"
+      android:text="@string/activity_known_issues_text_02"
       android:textSize="20sp"
       android:textStyle="bold"
       android:paddingTop="8dp"
@@ -33,7 +33,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="To make sure Android does not limit the app in any way when it's running in the background, go to Settings > Apps > [Select App] > Battery > Unrestricted."
+      android:text="@string/activity_known_issues_text_03"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:paddingBottom="16dp" />
@@ -41,7 +41,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="If you plan to use LifeStreamer with MediaSrvr (Android RTMP server) or Bond Bunny (SRTLA bonding app) make sure to exclude those apps from battery optimisations as well."
+      android:text="@string/activity_known_issues_text_04"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:paddingBottom="16dp" />
@@ -49,7 +49,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="Stopping RTMP source can disrupt stream playback in OBS (no audio)"
+      android:text="@string/activity_known_issues_text_05"
       android:textSize="20sp"
       android:textStyle="bold"
       android:paddingTop="8dp"
@@ -58,7 +58,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="Inside LifeStreamer app on the Settings screen there is a toggle to restart publishing of stream from LifeStreamer to fix this issue."
+      android:text="@string/activity_known_issues_text_06"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:paddingBottom="16dp" />
@@ -66,7 +66,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="When? RTMP source in LifeStreamer app is toggled ON and RTMP plays fine. User re-streams RTMP using LifeStreamer app. Stream published from LifeStreamer is played in OBS using media source. User stops RTMP stream on purpose or it gets disconnected."
+      android:text="@string/activity_known_issues_text_07"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:paddingBottom="16dp" />
@@ -74,7 +74,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="The issue. There is a high chance that playback in OBS will be disrupted and might end up without audio and won't be able to recover automatically."
+      android:text="@string/activity_known_issues_text_08"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:paddingBottom="16dp" />
@@ -82,7 +82,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="Workaround 1. Before stopping RTMP source stream please change source inside LifeStreamer app from RTMP to any other source."
+      android:text="@string/activity_known_issues_text_09"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:paddingBottom="16dp" />
@@ -90,7 +90,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="Workaround 2. Monitor final stream for this issue. Restart playback in OBS to fix it: either stop and start publishing stream from LifeStreamer app or change scene in OBS to the one without this stream source and back."
+      android:text="@string/activity_known_issues_text_10"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:paddingBottom="16dp" />
@@ -98,7 +98,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="Recommended solutions to most issues"
+      android:text="@string/activity_known_issues_text_11"
       android:textSize="20sp"
       android:textStyle="bold"
       android:paddingTop="8dp"
@@ -107,7 +107,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="General workaround for issues: kill LifeStreamer app/service and start fresh."
+      android:text="@string/activity_known_issues_text_12"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:paddingBottom="16dp" />
@@ -115,7 +115,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="Sometimes something in settings glitches out - wipe app data or reinstall."
+      android:text="@string/activity_known_issues_text_13"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:paddingBottom="16dp" />
@@ -123,7 +123,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="Settings can be changed during the stream, but some won't apply until you restart the stream."
+      android:text="@string/activity_known_issues_text_14"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:paddingBottom="16dp" />

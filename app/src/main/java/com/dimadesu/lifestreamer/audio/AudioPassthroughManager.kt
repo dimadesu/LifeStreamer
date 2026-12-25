@@ -1,6 +1,8 @@
 package com.dimadesu.lifestreamer.audio
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
@@ -12,7 +14,9 @@ import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.os.Build
 import android.util.Log
+import androidx.core.content.ContextCompat
 
 /**
  * Audio configuration for passthrough
@@ -84,6 +88,15 @@ class AudioPassthroughManager(
     }
 
     fun start() {
+        if (ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            Log.w(TAG, "Cannot start audio passthrough without RECORD_AUDIO permission")
+            return
+        }
+
         synchronized(this) {
             if (isRunning) {
                 Log.w(TAG, "Audio passthrough already running")
@@ -176,7 +189,7 @@ class AudioPassthroughManager(
                 else -> AudioFormat.CHANNEL_OUT_STEREO // Default to stereo
             }
             
-            audioTrack = AudioTrack.Builder()
+            val audioTrackBuilder = AudioTrack.Builder()
                 .setAudioAttributes(audioAttributes)
                 .setAudioFormat(
                     AudioFormat.Builder()
@@ -187,8 +200,10 @@ class AudioPassthroughManager(
                 )
                 .setBufferSizeInBytes(bufferSize)
                 .setTransferMode(AudioTrack.MODE_STREAM)
-                .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
-                .build()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                audioTrackBuilder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+            }
+            audioTrack = audioTrackBuilder.build()
             
             // Communication device / SCO routing and AudioManager.mode are owned centrally by
             // BluetoothAudioManager / ScoOrchestrator; passthrough only manages AudioRecord

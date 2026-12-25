@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">LifeStreamer</string>
 
     <string name="action_settings">Settings</string>
@@ -20,8 +20,8 @@
 
     <!-- Stream status labels -->
     <string name="status_not_streaming">Not streaming</string>
-    <string name="status_starting">Starting...</string>
-    <string name="status_connecting">Connecting...</string>
+    <string name="status_starting">Starting&#8230;</string>
+    <string name="status_connecting">Connecting&#8230;</string>
     <string name="status_streaming">Live</string>
     <string name="status_error">Error</string>
 
@@ -31,8 +31,6 @@
     <string name="audio_out_explanation_title">Audio Output Capture</string>
     <string name="audio_out_explanation_message">Record audio output and use it as stream audio instead of the microphone.\n\nIncludes media (music, videos, browser audio), games and other app sounds. Excludes notifications and alarms.\n\nSome apps can block their audio capture.</string>
     <string name="continue_button">Continue</string>
-    <string name="rtmp_audio_explanation_title">ExoPlayer Audio Capture</string>
-    <string name="rtmp_audio_explanation_message">LifeStreamer uses ExoPlayer to playback RTMP or SRT streams. App needs your permission to capture ExoPlayer audio output.\n\nNew Android versions ask to choose a single app or the entire device for video capture. This choice has no effect on audio capture.\n\nLifeStreamer records only its own (ExoPlayer) audio and nothing else for RTMP source.</string>
     <string name="audio_source_rtmp">Media Projection Audio</string>
     <string name="audio_source_exoplayer">ExoPlayer Audio</string>
     <string name="audio_source_none">No Audio</string>
@@ -46,21 +44,13 @@
     <string name="live">Start Live</string>
     <string name="stop">Stop</string>
 
-    <string name="permission">Permission</string>
-    <string name="permission_not_granted">To function properly, StreamPack needs your permission.</string>
-
-    <string name="switch_camera_source">Switch camera source</string>
-    <string name="turn_on_off_torch">Turn on/off torch</string>
-    <string name="set_white_balance">Set white balance</string>
-    <string name="set_exposure_compensation">Set exposure compensation</string>
-    <string name="set_zoom_ratio">Set zoom ratio</string>
-    <string name="set_auto_focus_mode">Set auto focus mode</string>
+    <string name="permission">Permission required</string>
+    <string name="permission_not_granted">LifeStreamer needs the requested permission to use this feature.</string>
+    <string name="local_network_permission">Local network access permission required</string>
+    <string name="local_network_permission_not_granted">LifeStreamer needs local network access to connect to local RTMP/SRT endpoints or Wi-Fi devices, and to use Moblink relays.</string>
     <string name="mute_unmute_microphone">Mute unmute microphone</string>
 
     <!-- Settings -->
-    <string name="settings">Settings</string>
-
-    <string name="warning">Warning</string>
     <plurals name="camera_frame_rate_not_supported">
         <item quantity="one">Camera %1$s does not support %2$d fps</item>
         <item quantity="other">Cameras %1$s do not support %2$d fps</item>
@@ -69,15 +59,11 @@
     <!-- Video -->
     <string name="video">Video</string>
 
-    <string name="video_enable">Enable</string>
     <string name="video_enable_key">video_enabled_key</string>
 
     <string name="video_settings_key">video_settings_key</string>
-
     <string name="video_encoder">Encoder</string>
     <string name="video_encoder_key">video_encoder_key</string>
-    <string name="default_video_encoder">video/avc</string>
-
     <string name="video_resolution">Resolution</string>
     <string name="video_resolution_key">video_resolution_key</string>
     <string name="default_video_resolution">1920x1080</string>
@@ -107,37 +93,15 @@
     <string name="video_level_key">video_level_key</string>
 
     <!-- Audio -->
-    <string name="audio">Audio</string>
-
-    <string name="audio_enable">Enable</string>
     <string name="audio_enable_key">audio_enabled_key</string>
-
-    <string name="audio_settings_key">audio_settings_key</string>
-
-    <string name="audio_encoder">Encoder</string>
     <string name="audio_encoder_key">audio_encoder_key</string>
-    <string name="default_audio_encoder">audio/mp4a-latm</string>
-
-    <string name="audio_number_of_channels">Number of channels</string>
     <string name="audio_channel_config_key">audio_channel_config_key</string>
-
-    <string name="audio_bitrate">Bitrate</string>
     <string name="audio_bitrate_key">audio_bitrate_key</string>
-
-    <string name="audio_sample_rate">Sample rate in kHz</string>
     <string name="audio_sample_rate_key">audio_sample_rate_key</string>
-
-    <string name="audio_byte_format">Byte format</string>
     <string name="audio_byte_format_key">audio_byte_format_key</string>
-    <string name="audio_byte_format_8bit">8 bits</string>
-    <string name="audio_byte_format_16bit">16 bits</string>
-    <string name="audio_byte_format_float">Float</string>
-
-    <string name="audio_profile">Profile</string>
     <string name="audio_profile_key">audio_profile_key</string>
 
     <!-- Audio Source -->
-    <string name="audio_source_type">Audio source (try VC if USB audio is too loud/noisy)</string>
     <string name="audio_source_type_key">audio_source_type_key</string>
 
     <!-- Endpoint -->
@@ -168,7 +132,6 @@
     <string name="default_srt_server_stream_id" />
     <string name="srt_server_passphrase_key">srt_server_passphrase_key</string>
     <string name="srt_server_passphrase">Passphrase</string>
-    <string name="default_srt_server_stream_passphrase" />
     <string name="default_srt_server_passphrase">""</string>
     <string name="srt_server_latency_key">srt_server_latency_key</string>
     <string name="srt_server_latency">Latency (ms)</string>
@@ -185,10 +148,7 @@
     <string name="rtmp_server_enable_bitrate_regulation_key">rtmp_server_enable_bitrate_regulation_key</string>
     <string name="rtmp_server_enable_bitrate_regulation">Enable adaptive bitrate</string>
     <string name="rtmp_server_video_target_bitrate_key">rtmp_server_video_target_bitrate_key</string>
-    <string name="rtmp_server_video_target_bitrate">Video target bitrate (kb/s)</string>
     <string name="rtmp_server_video_min_bitrate_key">rtmp_server_video_min_bitrate_key</string>
-    <string name="rtmp_server_video_min_bitrate">Video minimum bitrate (kb/s)</string>
-
     <!-- Moblin regulator mode -->
     <string name="srt_server_moblin_regulator_mode_key">srt_server_moblin_regulator_mode_key</string>
     <string name="srt_server_moblin_regulator_mode">Bitrate algorithm</string>
@@ -241,7 +201,6 @@
 
     <!-- RTMP source -->
     <string name="rtmp_source_category_title">RTMP (or SRT) as source</string>
-    <string name="rtmp_source_key">rtmp_source_key</string>
     <string name="rtmp_source_title">RTMP source URL (example: rtmp://localhost:1935/publish/live)</string>
     <string name="rtmp_source_url_key">rtmp_source_url_key</string>
     <string name="rtmp_source_default_url">rtmp://localhost:1935/publish/live</string>
@@ -271,7 +230,6 @@
     <string name="local_recording_format_ts">TS (.ts) — Recommended, crash-safe</string>
     <string name="local_recording_format_mp4">MP4 (.mp4) — AAC audio only</string>
     <string name="local_recording_format_flv">FLV (.flv) — RTMP native</string>
-    <string name="local_recording_warning_key">local_recording_warning_key</string>
     <string name="local_recording_warning_title">Incompatible encoder settings</string>
     <string name="file_name_key">file_name_key</string>
     <string name="file_name">File name prefix</string>
@@ -282,7 +240,7 @@
     <string name="video_encoder_h265">HEVC/H.265</string>
     <string name="video_encoder_vp9">VP9</string>
     <string name="video_encoder_vp8">VP8</string>
-    <string name="video_encoder_av1">AV1</string>
+    <string name="video_encoder_av1" tools:ignore="Typos">AV1</string>
     <string name="video_encoder_h263">H.263</string>
     <string name="audio_encoder_aac">AAC</string>
     <string name="audio_encoder_opus">Opus</string>
@@ -324,17 +282,16 @@
     <string name="video_profile_vp9_profile3_hdr10">Profile 3 HDR10</string>
     <string name="video_profile_vp9_profile3_hdr10plus">Profile 3 HDR10Plus</string>
 
-    <string name="video_level_1">Level1</string>
+    <string name="video_level_1" tools:ignore="Typos">Level1</string>
     <string name="video_level_1b">Level1b</string>
     <string name="video_level_10">Level10</string>
-    <string name="video_level_11">Level11</string>
+    <string name="video_level_11" tools:ignore="Typos">Level11</string>
     <string name="video_level_12">Level12</string>
     <string name="video_level_13">Level13</string>
     <string name="video_level_2">Level2</string>
     <string name="video_level_20">Level20</string>
     <string name="video_level_21">Level21</string>
     <string name="video_level_22">Level22</string>
-    <string name="video_level_23">Level23</string>
     <string name="video_level_3">Level3</string>
     <string name="video_level_30">Level30</string>
     <string name="video_level_31">Level31</string>
@@ -367,8 +324,8 @@
     <string name="video_level_version2">Version 2</string>
     <string name="video_level_version3">Version 3</string>
 
-    <string name="video_level_main_level1">MainLevel1</string>
-    <string name="video_level_high_level1">HighLevel1</string>
+    <string name="video_level_main_level1" tools:ignore="Typos">MainLevel1</string>
+    <string name="video_level_high_level1" tools:ignore="Typos">HighLevel1</string>
     <string name="video_level_main_level2">MainLevel2</string>
     <string name="video_level_high_level2">HighLevel2</string>
     <string name="video_level_main_level21">MainLevel21</string>
@@ -398,7 +355,6 @@
     <!-- Stream orientation setting -->
     <string name="stream_orientation_key">stream_orientation</string>
     <string name="stream_orientation_title">Stream orientation</string>
-    <string name="stream_orientation_summary">%s</string>
     <string name="stream_orientation_value_auto">auto</string>
     <string name="stream_orientation_value_portrait">portrait</string>
     <string name="stream_orientation_value_landscape">landscape</string>
@@ -410,4 +366,123 @@
     <string name="stream_orientation_entry_portrait_reversed">Portrait (reversed)</string>
     <string name="stream_orientation_entry_landscape_reversed">Landscape (reversed)</string>
 
+
+    <string name="activity_faq_help_text_01">Frequently Asked Questions</string>
+    <string name="activity_faq_help_text_02">Chat?</string>
+    <string name="activity_faq_help_text_03">There are existing chat apps for Android like Stream Buddy. I suggest you do side-by-side view with LifeStramer and chat app if your phone has this feature or use 2nd phone for chat.</string>
+    <string name="activity_faq_help_text_04">Overlays?</string>
+    <string name="activity_faq_help_text_05">I highly recommend adding overlays in OBS that restreams SRT.</string>
+    <string name="activity_known_issues_text_01">Known issues and workarounds</string>
+    <string name="activity_known_issues_text_02">Exclude an app from battery optimisations</string>
+    <string name="activity_known_issues_text_03">To make sure Android does not limit the app in any way when it\'s running in the background, go to Settings &gt; Apps &gt; [Select App] &gt; Battery &gt; Unrestricted.</string>
+    <string name="activity_known_issues_text_04">If you plan to use LifeStreamer with MediaSrvr (Android RTMP server) or Bond Bunny (SRTLA bonding app) make sure to exclude those apps from battery optimisations as well.</string>
+    <string name="activity_known_issues_text_05">Stopping RTMP source can disrupt stream playback in OBS (no audio)</string>
+    <string name="activity_known_issues_text_06">Inside LifeStreamer app on the Settings screen there is a toggle to restart publishing of stream from LifeStreamer to fix this issue.</string>
+    <string name="activity_known_issues_text_07">When? RTMP source in LifeStreamer app is toggled ON and RTMP plays fine. User re-streams RTMP using LifeStreamer app. Stream published from LifeStreamer is played in OBS using media source. User stops RTMP stream on purpose or it gets disconnected.</string>
+    <string name="activity_known_issues_text_08">The issue. There is a high chance that playback in OBS will be disrupted and might end up without audio and won\'t be able to recover automatically.</string>
+    <string name="activity_known_issues_text_09">Workaround 1. Before stopping RTMP source stream please change source inside LifeStreamer app from RTMP to any other source.</string>
+    <string name="activity_known_issues_text_10">Workaround 2. Monitor final stream for this issue. Restart playback in OBS to fix it: either stop and start publishing stream from LifeStreamer app or change scene in OBS to the one without this stream source and back.</string>
+    <string name="activity_known_issues_text_11">Recommended solutions to most issues</string>
+    <string name="activity_known_issues_text_12">General workaround for issues: kill LifeStreamer app/service and start fresh.</string>
+    <string name="activity_known_issues_text_13">Sometimes something in settings glitches out - wipe app data or reinstall.</string>
+    <string name="activity_known_issues_text_14">Settings can be changed during the stream, but some won\'t apply until you restart the stream.</string>
+    <string name="activity_rtmp_help_text_01">How to use RTMP as source</string>
+    <string name="activity_rtmp_help_text_02">What is RTMP source?</string>
+    <string name="activity_rtmp_help_text_03">RTMP as source feature allows to use an RTMP stream as a video and audio source instead of the device camera and mic.</string>
+    <string name="activity_rtmp_help_text_04">Configure RTMP URL</string>
+    <string name="activity_rtmp_help_text_05">This app uses an RTMP player. Set the RTMP URL in the Settings screen. The RTMP player will later try to open it and play it. Technically, it can play any RTMP URL that it can reach on a local or public network.</string>
+    <string name="activity_rtmp_help_text_06">RTMP Server</string>
+    <string name="activity_rtmp_help_text_07">The LifeStreamer app does not have a built-in RTMP server, but it can use any RTMP server it can reach. For most people, it would make sense to run an RTMP server app like MediaSrvr on the same device and stream something like an action camera over Wi-Fi to the MediaSrvr RTMP server app, and then play that stream with LifeStreamer.</string>
+    <string name="activity_rtmp_help_text_08">RTMP source button</string>
+    <string name="activity_rtmp_help_text_09">In the bottom left corner of the Main screen, there is a button to switch to/from RTMP source. Once pressed, it will try to open the RTMP URL set in the settings. If successful, the app will switch preview and output to RTMP source. If not, it will fall back to a placeholder image.</string>
+    <string name="activity_srt_help_text_01">How to use SRT as source</string>
+    <string name="activity_srt_help_text_02">What is SRT source?</string>
+    <string name="activity_srt_help_text_03">SRT (Secure Reliable Transport) as source allows you to use an SRT stream as a video and audio source instead of the device camera and microphone. SRT is a modern streaming protocol that provides low latency and reliable delivery over unpredictable networks.</string>
+    <string name="activity_srt_help_text_04">How to configure SRT URL</string>
+    <string name="activity_srt_help_text_05">You can enter an SRT URL on the settings screen into RTMP source URL field. The app will automatically detect that it is an SRT URL and use the SRT protocol.\n\nSRT URL format:\nsrt://hostname:port?streamid=your_stream_id\n\nMediaMTX server example:\nsrt://localhost:8890?streamid=read:mystream\n\nsrt-live-transmit example:\nsrt://localhost:10000</string>
+    <string name="activity_srt_help_text_06">Caller mode only</string>
+    <string name="activity_srt_help_text_07">The LifeStreamer app connects to SRT servers in caller mode only. This means the SRT server must be running and listening for connections before you try to connect from LifeStreamer.</string>
+    <string name="activity_srt_help_text_08">SRT source UI = RTMP source UI</string>
+    <string name="activity_srt_help_text_09">For now SRT source will use the same UI as RTMP source. So it will say RTMP in place of SRT everywhere.</string>
+    <string name="activity_srt_help_text_10">How to run SRT server on Android</string>
+    <string name="activity_srt_help_text_11">You can run a server like MediaMTX in Termux. It\'s a bit advanced. Check the video how to set it up here: https://youtu.be/5H0AZca3nk4?si=yaAxqQ5-FW5GnKpq&amp;t=310</string>
+    <string name="activity_srt_help_text_12">You can also try using srt-live-transmit tool in Termux. Research how to install it. Run this in Termux when you have it installed:\n\n# Receive SRT on port 9000 and output on port 10000\nsrt-live-transmit srt://:9000 srt://:10000</string>
+    <string name="activity_uvc_help_text_01">How to use USB source</string>
+    <string name="activity_uvc_help_text_02">What USB devices can be used?</string>
+    <string name="activity_uvc_help_text_03">The app is tested mostly with DJI Osmo Action 4 in \'Webcam\' mode. The camera has to be connected directly to the phone with one USB-C to USB-C cable. Both video and audio should work.</string>
+    <string name="activity_uvc_help_text_04">I think it\'s reasonable for this app to target action cameras that have \'Webcam\' mode or lightweight HDMI capture cards such as Elgato Cam Link.</string>
+    <string name="activity_uvc_help_text_05">Elagato Cam Link and similar capture cards</string>
+    <string name="activity_uvc_help_text_06">Elgato Cam Link can be used with GoPro via Media Mod or Sony X3000 (as it has HDMI out). I already have these devices, so I can test if they work.</string>
+    <string name="activity_uvc_help_text_07">With some phones Elgato Cam Link or similar might not have audio. If you publish stream with audio state like this stream might be unplayable in OBS. I\'ve added Bluetooth audio toggle that can add Bluetooth audio as a source for this case. Alternatively, if capture card can work via USB hub you can use some other USB audio device. Make sure to connect it after you connect capture card. Last UBS audio device connected becomes the default audio input.</string>
+    <string name="activity_uvc_help_text_08">I also recommend monitoring USB source with Bluetooth headphones. When both USB audio device and Bluetooth headphones are connected phones usually use USB audio as input and Bluetooth as output. On my phone I can choose where to output audio, so I can force Bluetooth if needed. That way you can hear audio from USB device via Bluetooth.</string>
+    <string name="activity_uvc_help_text_09">How about other HDMI capture cards?</string>
+    <string name="activity_uvc_help_text_10">As for other HDMI capture cards - you\'ll have to test and see if they work. Try to have as little USB adapters and hubs as possible between capture card and the phone.</string>
+    <string name="activity_uvc_help_text_11">I tested Elgato HD60 S+ and HD60 X. Elgato HD60 S+ can sort of work without audio. With HD60 X I mostly get black screen.</string>
+    <string name="activity_uvc_help_text_12">Disable HDCP to capture PS5, Xbox, etc.</string>
+    <string name="activity_uvc_help_text_13">Sometimes I forget this too when I test capture cards with PS5 - if HDCP is enabled they can\'t capture video. You have to disable HDCP in console settings to make it work.</string>
+    <string name="activity_uvc_help_text_14">Test with USB Camera (Pro) and CameraFi apps first</string>
+    <string name="activity_uvc_help_text_15">I recommend using USB Camera (Pro) or CameraFi apps first to test if USB device works with your Android device. They\'ve been around for many years, so they might\'ve done extra fixes to work better with different USB devices. LifeStreamer app supports less formats.</string>
+    <string name="activity_uvc_help_text_16">LifeStreamer app simply uses USB/UVC library without any additional modifications. It uses libusb and libuvc + some other stuff. I am not an expert in this area, so I can\'t do any special changes to make more devices work.</string>
+    <string name="activity_uvc_help_text_17">Note on USB audio</string>
+    <string name="activity_uvc_help_text_18">By default, once you plug any audio device into USB, system automatically uses it as the default audio output and input.</string>
+    <string name="activity_uvc_help_text_19">LifeStreamer shows the default audio input as \'Microphone\' in the top right corner of the main screen. This can be either the built-in microphone of the phone, USB audio, or 3.5mm if you still have that. For Bluetooth mics it will say \'Bluetooth\'.</string>
+    <string name="activity_uvc_help_text_20">To emphasize: once you plug any USB audio device into your phone, that device instantly becomes your audio input in LifeStreamer. You don\'t have to switch to USB source to use it.</string>
+    <string name="activity_uvc_help_text_21">USB audio is lower quality when USB video is used</string>
+    <string name="activity_uvc_help_text_22">I test mostly with Samsung phones. I\'ve noticed phone lowers audio quality of USB audio when USB video is used. It seems to happen on the low level, that I can\'t control from the app side. So I can\'t make the phone give higher quality audio. Just something to be aware of.</string>
+    <string name="activity_uvc_help_text_23">App needs a good audio source to produce playable SRT stream</string>
+    <string name="activity_uvc_help_text_24">If USB audio is bad and you start publishing SRT stream - it can create SRT stream that is unplayable by players and OBS. For Elgato Cam Link if it has issues with audio I recommened to use USB hub, connect Cam Link first, then connect some other USB audio device. Phone automatically switches to the last USB device connected and uses that as audio output and input. That way you can use some other USB audio device as audio input with video from Cam Link.</string>
+    <string name="activity_uvc_help_text_25">How to monitor USB audio?</string>
+    <string name="activity_uvc_help_text_26">In the bottom left corner of the main screen there is a button to enable audio monitoring. It will play audio input that goes to stream via default audio output.</string>
+    <string name="activity_uvc_help_text_27">When USB audio device is connected it\'s instantly used as the default audio input and output. If you connect USB headphones - they have both audio output and input, so you should be able to hear yourself fine. When you connect DJI OA4 or Elgato Cam Link these devices don\'t have audio output and that creates a problem - you can\'t monitor their audio.</string>
+    <string name="activity_uvc_help_text_28">The solution is to connect Bluetooth headphones. This allows to hear HDMI/USB audio through them. Phone doesn\'t switch audio input to Bluetooth automatically when USB audio device is connected, so you can still use USB audio input while monitoring audio through Bluetooth headphones.</string>
+    <string name="activity_uvc_test_text_01">Connect USB Camera</string>
+    <string name="fragment_device_list_text_01">No USB devices found</string>
+    <string name="fragment_video_format_text_01">Format</string>
+    <string name="fragment_video_format_text_02">Resolution</string>
+    <string name="fragment_video_format_text_03">Frame Rate</string>
+    <string name="menu_uvc_test_text_01">Select Device</string>
+    <string name="menu_uvc_test_text_02">Video Format</string>
+    <string name="menu_uvc_test_text_03">Safely Eject</string>
+
+    <string name="turn_on_off_torch">Turn on/off torch</string>
+    <string name="set_white_balance">Set white balance</string>
+    <string name="set_exposure_compensation">Set exposure compensation</string>
+    <string name="set_zoom_ratio">Set zoom ratio</string>
+    <string name="set_auto_focus_mode">Set auto focus mode</string>
+    <string name="settings">Settings</string>
+    <string name="warning">Warning</string>
+    <string name="default_video_encoder">video/avc</string>
+    <string name="audio">Audio</string>
+    <string name="audio_enable">Enable</string>
+    <string name="audio_settings_key">audio_settings_key</string>
+    <string name="audio_encoder">Encoder</string>
+    <string name="default_audio_encoder">audio/mp4a-latm</string>
+    <string name="audio_number_of_channels">Number of channels</string>
+    <string name="audio_bitrate">Bitrate</string>
+    <string name="audio_sample_rate">Sample rate in kHz</string>
+    <string name="audio_byte_format">Byte format</string>
+    <string name="audio_byte_format_8bit">8 bits</string>
+    <string name="audio_byte_format_16bit">16 bits</string>
+    <string name="audio_byte_format_float">Float</string>
+    <string name="audio_profile">Profile</string>
+    <string name="audio_source_type">Audio source (try VC if USB audio is too loud/noisy)</string>
+    <string name="rtmp_server_video_target_bitrate">Video target bitrate (kb/s)</string>
+    <string name="rtmp_server_video_min_bitrate">Video minimum bitrate (kb/s)</string>
+    <string name="rtmp_source_key">rtmp_source_key</string>
+    <string name="local_recording_warning_key">local_recording_warning_key</string>
+    <string name="stream_orientation_summary">%s</string>
+    <string name="audio_debug_source_heading">AUDIO SOURCE</string>
+    <string name="audio_debug_source_hint">Try VOICE_COMMUNICATION\nif USB audio is too loud</string>
+    <string name="audio_debug_system_state_heading">ACTUAL SYSTEM STATE</string>
+    <string name="rtmp_source_button_label">RTMP SRC</string>
+    <string name="rtmp_source_button_numbered">RTMP SRC %1$d</string>
+    <string name="rtmp_server_button_label">RTMP SRVR</string>
+    <string name="uvc_source_button_label">USB SRC</string>
+    <string name="uvc_test_button_label">USB SRC ⚙️</string>
+    <string name="screen_source_button_label">SCREEN</string>
+    <string name="monitor_audio_button_label">MONITOR 🎤</string>
+    <string name="bluetooth_audio_button_label">🎤</string>
+    <string name="system_audio_button_label">AUDIO OUT</string>
+    <string name="audio_source_button_label">AUDIO SRC</string>
+    <string name="srtla_stats_button_label">SRTLA STATS</string>
 </resources>

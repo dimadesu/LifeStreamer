@@ -151,6 +151,9 @@ class RTMPVideoSource (
                         override fun onPlaybackStateChanged(playbackState: Int) {
                             Log.d(TAG, "Playback state changed to: $playbackState")
                             when (playbackState) {
+                                Player.STATE_IDLE, Player.STATE_BUFFERING -> {
+                                    Log.d(TAG, "ExoPlayer is preparing or buffering")
+                                }
                                 Player.STATE_READY -> {
                                     Log.i(TAG, "ExoPlayer is ready and playing")
                                 }
@@ -556,7 +559,7 @@ class RTMPVideoSource (
                         outputSurfaceOutput = SurfaceOutput(
                             targetSurface = surface,
                             targetResolution = videoSize,
-                            targetRotation = 0,
+                            targetRotation = Surface.ROTATION_0,
                             isStreaming = { _isStreamingFlow.value },
                             sourceResolution = videoSize,
                             needMirroring = false,
@@ -597,7 +600,7 @@ class RTMPVideoSource (
                     previewSurfaceOutput = SurfaceOutput(
                         targetSurface = surface,
                         targetResolution = Size(width, height),
-                        targetRotation = 0,
+                        targetRotation = Surface.ROTATION_0,
                         isStreaming = { _isPreviewingFlow.value },
                         sourceResolution = Size(width, height),
                         needMirroring = false,

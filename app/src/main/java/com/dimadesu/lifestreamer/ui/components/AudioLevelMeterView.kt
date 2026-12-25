@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
+import androidx.core.graphics.toColorInt
 import com.dimadesu.lifestreamer.audio.AudioLevel
 
 /**
@@ -53,7 +54,7 @@ class AudioLevelMeterView @JvmOverloads constructor(
     private val stereoGapDp = 2f
     
     private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#333333")
+        color = "#333333".toColorInt()
     }
     
     private val levelPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -176,11 +177,11 @@ class AudioLevelMeterView @JvmOverloads constructor(
             gradient = LinearGradient(
                 0f, 0f, w.toFloat(), 0f,
                 intArrayOf(
-                    Color.parseColor("#4CAF50"),  // Green
-                    Color.parseColor("#4CAF50"),  // Green
-                    Color.parseColor("#FFEB3B"),  // Yellow
-                    Color.parseColor("#FF9800"),  // Orange
-                    Color.parseColor("#F44336")   // Red
+                    "#4CAF50".toColorInt(),  // Green
+                    "#4CAF50".toColorInt(),  // Green
+                    "#FFEB3B".toColorInt(),  // Yellow
+                    "#FF9800".toColorInt(),  // Orange
+                    "#F44336".toColorInt()   // Red
                 ),
                 floatArrayOf(0f, 0.6f, 0.75f, 0.9f, 1f),
                 Shader.TileMode.CLAMP

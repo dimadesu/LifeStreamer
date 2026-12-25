@@ -29,7 +29,6 @@ import io.github.thibaultbee.streampack.core.interfaces.setCameraId
 import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.Build
@@ -43,6 +42,9 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresPermission
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
+import androidx.core.view.isNotEmpty
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
@@ -51,8 +53,10 @@ import com.dimadesu.lifestreamer.R
 import com.dimadesu.lifestreamer.databinding.MainFragmentBinding
 import com.dimadesu.lifestreamer.models.StreamOrientation
 import com.dimadesu.lifestreamer.models.StreamStatus
+import com.dimadesu.lifestreamer.ui.applySystemBarAndCutoutPadding
 import com.dimadesu.lifestreamer.utils.DialogUtils
 import com.dimadesu.lifestreamer.utils.PermissionManager
+import com.dimadesu.lifestreamer.utils.NetworkUtils
 import io.github.thibaultbee.streampack.core.interfaces.IStreamer
 import io.github.thibaultbee.streampack.core.interfaces.IWithVideoSource
 import io.github.thibaultbee.streampack.core.elements.sources.video.IPreviewableSource
@@ -74,6 +78,7 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
     // This allows us to restore the exact same orientation when returning from background
     private var rememberedLockedOrientation: Int? = null
     private var rememberedRotation: Int? = null
+    private var pendingLocalNetworkRtmpIndex: Int? = null
 
     // MediaProjection permission launcher - connects to MediaProjectionHelper
     private lateinit var mediaProjectionLauncher: ActivityResultLauncher<Intent>
@@ -91,6 +96,7 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
         binding = MainFragmentBinding.inflate(inflater, container, false)
         binding.lifecycleOwner = this
         binding.viewmodel = previewViewModel
+        binding.controlsOverlay.applySystemBarAndCutoutPadding()
         bindProperties()
         return binding.root
     }
@@ -113,7 +119,7 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
                 previewViewModel.rtmpAudioExplanationShown = true
                 val rtmpIndex = previewViewModel.pendingRtmpIndex ?: return@setFragmentResultListener
                 previewViewModel.pendingRtmpIndex = null
-                previewViewModel.toggleVideoSource(mediaProjectionLauncher, rtmpIndex = rtmpIndex)
+                toggleVideoSourceWithExplanation(rtmpIndex)
             }
         }
 
@@ -126,7 +132,9 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
                 StreamStatus.NOT_STREAMING, StreamStatus.ERROR -> {
                     // Start streaming
                     Log.d(TAG, "Starting stream...")
-                    startStreamIfPermissions(previewViewModel.requiredPermissions)
+                    lifecycleScope.launch {
+                        startStreamIfPermissions(previewViewModel.requiredPermissions())
+                    }
                 }
                 StreamStatus.STARTING, StreamStatus.CONNECTING, StreamStatus.STREAMING -> {
                     // Stop streaming or cancel connection attempt
@@ -159,9 +167,14 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
                 startActivity(launchIntent)
             } else {
                 try {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")))
+                    startActivity(Intent(Intent.ACTION_VIEW, "market://details?id=$pkg".toUri()))
                 } catch (e: android.content.ActivityNotFoundException) {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$pkg")))
+                    startActivity(
+                        Intent(
+                            Intent.ACTION_VIEW,
+                            "https://play.google.com/store/apps/details?id=$pkg".toUri()
+                        )
+                    )
                 }
             }
         }
@@ -701,7 +714,11 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
 
     private fun showPermissionError(vararg permissions: String) {
         Log.e(TAG, "Permission not granted: ${permissions.joinToString { ", " }}")
-        DialogUtils.showPermissionAlertDialog(requireContext())
+        if (permissions.contains(NetworkUtils.ACCESS_LOCAL_NETWORK)) {
+            DialogUtils.showLocalNetworkPermissionAlertDialog(requireContext())
+        } else {
+            DialogUtils.showPermissionAlertDialog(requireContext())
+        }
     }
 
     private fun showError(title: String, message: String) {
@@ -760,7 +777,7 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
     override fun onResume() {
         super.onResume()
         previewViewModel.onUiResumed()
-        if (binding.srtlaStatsView.visibility == View.VISIBLE) {
+        if (binding.srtlaStatsView.isVisible) {
             binding.srtlaStatsView.startStatsUpdates()
         }
         Log.d(TAG, "onResume() - app returning to foreground, preview should already be active")
@@ -772,7 +789,11 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
         // when quickly going to settings and back (StreamPack fix 78f1dc28c)
         requestCameraAndMicrophonePermissions()
 
-        if (PermissionManager.hasPermissions(requireContext(), Manifest.permission.CAMERA)) {
+        if (ContextCompat.checkSelfPermission(
+                requireContext(),
+                Manifest.permission.CAMERA
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
             // FIRST: Restore orientation lock if streaming, BEFORE restarting preview
             // Get saved orientation from Service (source of truth)
             val currentStatus = previewViewModel.streamStatus.value
@@ -892,7 +913,7 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
         }
     }
 
-    private fun startStreamIfPermissions(permissions: List<String>) {
+    private suspend fun startStreamIfPermissions(permissions: List<String>) {
         when {
             PermissionManager.hasPermissions(
                 requireContext(), *permissions.toTypedArray()
@@ -907,22 +928,25 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
                 if (permissions.contains(Manifest.permission.RECORD_AUDIO)) {
                     try {
                         val appOpsManager = requireContext().getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-                        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                            appOpsManager.checkOpNoThrow(
-                                AppOpsManager.OPSTR_RECORD_AUDIO,
-                                android.os.Process.myUid(),
-                                requireContext().packageName
-                            )
-                        } else {
-                            AppOpsManager.MODE_ALLOWED
-                        }
+                        val mode = appOpsManager.checkOpNoThrow(
+                            AppOpsManager.OPSTR_RECORD_AUDIO,
+                            android.os.Process.myUid(),
+                            requireContext().packageName
+                        )
                         Log.i(TAG, "RECORD_AUDIO AppOps mode: $mode (${if (mode == AppOpsManager.MODE_ALLOWED) "ALLOWED" else "BLOCKED"})")
                     } catch (e: Exception) {
                         Log.w(TAG, "Failed to check RECORD_AUDIO AppOps", e)
                     }
                 }
                 
-                startStream()
+                if (previewViewModel.ensureStreamerServiceStarted()) {
+                    startStream()
+                } else {
+                    showError(
+                        "Streaming service unavailable",
+                        "The camera service could not start. Check camera and microphone permissions."
+                    )
+                }
             }
 
             else -> {
@@ -1000,6 +1024,15 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
                 val selectedId = cameraIds[which]
                 lifecycleScope.launch {
                     try {
+                        if (
+                            ContextCompat.checkSelfPermission(
+                                ctx,
+                                Manifest.permission.CAMERA
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            showPermissionError(Manifest.permission.CAMERA)
+                            return@launch
+                        }
                         (previewViewModel.streamer as? IWithVideoSource)?.setCameraId(selectedId)
                         // Update button text to show chosen camera and orientation
                         binding.switchSourceButton.contentDescription = items[which]
@@ -1022,18 +1055,18 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
         }
 
+        lifecycleScope.launch {
+            if (previewViewModel.ensureStreamerServiceStarted()) {
+                inflateStreamerPreview()
+                previewViewModel.initializeVideoSource()
+                previewViewModel.loadAvailableCameras()
+            }
+        }
+
         when {
             PermissionManager.hasPermissions(
                 requireContext(), *permissionsToCheck.toTypedArray()
-            ) -> {
-                inflateStreamerPreview()
-                // Don't call configureAudio() here - it will be handled by service connection
-                // when the service is ready and only if not already streaming
-                // previewViewModel.configureAudio()
-                previewViewModel.initializeVideoSource()
-                // Load available cameras for button creation
-                previewViewModel.loadAvailableCameras()
-            }
+            ) -> Unit
 
             shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) -> {
                 showPermissionError(Manifest.permission.RECORD_AUDIO)
@@ -1069,9 +1102,33 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
         }.map { it.first }
 
         if (missingPermissions.isEmpty()) {
-            startStream()
+            lifecycleScope.launch {
+                if (previewViewModel.ensureStreamerServiceStarted()) {
+                    startStream()
+                } else {
+                    showPermissionError(
+                        Manifest.permission.CAMERA,
+                        Manifest.permission.RECORD_AUDIO
+                    )
+                }
+            }
         } else {
             showPermissionError(*missingPermissions.toTypedArray())
+        }
+    }
+
+    private val requestLocalNetworkPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            previewViewModel.reconcileLocalNetworkServices()
+        }
+        val rtmpIndex = pendingLocalNetworkRtmpIndex
+        pendingLocalNetworkRtmpIndex = null
+        if (granted && rtmpIndex != null) {
+            toggleVideoSourceWithExplanation(rtmpIndex)
+        } else if (rtmpIndex != null) {
+            showPermissionError(NetworkUtils.ACCESS_LOCAL_NETWORK)
         }
     }
 
@@ -1083,16 +1140,25 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
             !it.second
         }.map { it.first }
 
-        if (permissions[Manifest.permission.CAMERA] == true) {
-            inflateStreamerPreview()
-            previewViewModel.initializeVideoSource()
-            // Load available cameras for button creation
-            previewViewModel.loadAvailableCameras()
-        }
         if (permissions[Manifest.permission.RECORD_AUDIO] == true) {
             // Apply any pending audio config now that permission is granted
             previewViewModel.applyPendingAudioConfig()
             Log.d(TAG, "RECORD_AUDIO permission granted - applying pending audio config")
+        }
+        if (
+            PermissionManager.hasPermissions(
+                requireContext(),
+                Manifest.permission.CAMERA,
+                Manifest.permission.RECORD_AUDIO
+            )
+        ) {
+            lifecycleScope.launch {
+                if (previewViewModel.ensureStreamerServiceStarted()) {
+                    inflateStreamerPreview()
+                    previewViewModel.initializeVideoSource()
+                    previewViewModel.loadAvailableCameras()
+                }
+            }
         }
         // POST_NOTIFICATIONS is optional for preview; if granted, we can create
         // or update our notification channel. If not granted, continue normally.
@@ -1170,7 +1236,7 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
     private fun updateCameraButtonsVisibility() {
         val showControls = previewViewModel.showCameraControls.value ?: true
         binding.cameraButtonsContainer.visibility = if (showControls && 
-            binding.cameraButtonsContainer.childCount > 0) {
+            binding.cameraButtonsContainer.isNotEmpty()) {
             android.view.View.VISIBLE
         } else {
             android.view.View.GONE
@@ -1190,7 +1256,24 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
      * Toggle RTMP video source. Uses direct ExoPlayer audio capture without requiring MediaProjection.
      */
     private fun toggleVideoSourceWithExplanation(rtmpIndex: Int) {
-        previewViewModel.toggleVideoSource(mediaProjectionLauncher, rtmpIndex = rtmpIndex)
+        lifecycleScope.launch {
+            val isSwitchingToSource = previewViewModel.activeRtmpIndex.value != rtmpIndex
+            if (
+                isSwitchingToSource &&
+                previewViewModel.rtmpSourceRequiresLocalNetworkPermission(rtmpIndex) &&
+                ContextCompat.checkSelfPermission(
+                    requireContext(),
+                    NetworkUtils.ACCESS_LOCAL_NETWORK
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                pendingLocalNetworkRtmpIndex = rtmpIndex
+                requestLocalNetworkPermissionLauncher.launch(
+                    NetworkUtils.ACCESS_LOCAL_NETWORK
+                )
+            } else {
+                previewViewModel.toggleVideoSource(mediaProjectionLauncher, rtmpIndex = rtmpIndex)
+            }
+        }
     }
 
     /**
@@ -1207,7 +1290,7 @@ class PreviewFragment : Fragment(R.layout.main_fragment) {
 
         for (i in 2..maxIndex) {
             val button = android.widget.Button(requireContext()).apply {
-                text = "RTMP SRC $i"
+                text = getString(R.string.rtmp_source_button_numbered, i)
                 layoutParams = android.widget.LinearLayout.LayoutParams(
                     android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
                     android.widget.LinearLayout.LayoutParams.WRAP_CONTENT

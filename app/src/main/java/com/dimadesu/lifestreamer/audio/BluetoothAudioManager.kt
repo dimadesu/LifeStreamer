@@ -844,7 +844,7 @@ class BluetoothAudioManager internal constructor(
 
     private fun isUsbAudioDeviceType(type: Int): Boolean {
         return type == AudioDeviceInfo.TYPE_USB_DEVICE ||
-            type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+            type == ScoOrchestrator.TYPE_USB_HEADSET ||
             type == AudioDeviceInfo.TYPE_USB_ACCESSORY
     }
 

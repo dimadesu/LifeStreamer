@@ -5,19 +5,19 @@
   <item
     android:id="@+id/action_device"
     android:orderInCategory="100"
-    android:title="Select Device"
+    android:title="@string/menu_uvc_test_text_01"
     app:showAsAction="never" />
 
   <item
     android:id="@+id/action_video_format"
     android:orderInCategory="100"
-    android:title="Video Format"
+    android:title="@string/menu_uvc_test_text_02"
     app:showAsAction="never" />
 
   <item
     android:id="@+id/action_safely_eject"
     android:orderInCategory="100"
-    android:title="Safely Eject"
+    android:title="@string/menu_uvc_test_text_03"
     app:showAsAction="never" />
 
 </menu>

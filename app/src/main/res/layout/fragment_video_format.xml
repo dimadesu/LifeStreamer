@@ -11,7 +11,7 @@
   <TextView
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:text="Format"
+    android:text="@string/fragment_video_format_text_01"
     android:textSize="13sp"
     android:layout_marginTop="8dp" />
 
@@ -23,7 +23,7 @@
   <TextView
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:text="Resolution"
+    android:text="@string/fragment_video_format_text_02"
     android:textSize="13sp"
     android:layout_marginTop="8dp" />
 
@@ -35,7 +35,7 @@
   <TextView
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:text="Frame Rate"
+    android:text="@string/fragment_video_format_text_03"
     android:textSize="13sp"
     android:layout_marginTop="8dp" />
 

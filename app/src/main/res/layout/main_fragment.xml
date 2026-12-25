@@ -28,6 +28,17 @@
             app:position="center"
             app:scaleMode="fit" />
 
+        <!-- Overlay container inset for system bars and display cutouts while preview stays edge-to-edge -->
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/controlsOverlay"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:clipToPadding="false"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
+
         <!-- RTMP status message (centered) -->
         <TextView
             android:id="@+id/rtmpStatusText"
@@ -88,7 +99,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textStyle="bold"
-                    android:text="AUDIO SOURCE"
+                    android:text="@string/audio_debug_source_heading"
                     android:paddingBottom="4dp" />
 
                 <Spinner
@@ -104,14 +115,14 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textSize="13sp"
-                    android:text="Try VOICE_COMMUNICATION\nif USB audio is too loud"
+                    android:text="@string/audio_debug_source_hint"
                     android:layout_marginBottom="8dp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textStyle="bold"
-                    android:text="ACTUAL SYSTEM STATE" />
+                    android:text="@string/audio_debug_system_state_heading" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -168,6 +179,7 @@
 
         <!-- Scrollable single column layout for all buttons -->
         <ScrollView
+            android:id="@+id/sourceButtonsScrollView"
             android:layout_width="wrap_content"
             android:layout_height="0dp"
             android:layout_marginTop="76dp"
@@ -206,7 +218,7 @@
                     android:id="@+id/switchSourceButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="RTMP SRC"
+                    android:text="@string/rtmp_source_button_label"
                     android:backgroundTint='@{viewmodel.isRtmpSource ? @color/active_button_green : @color/button_gray}'
                     app:goneUnless="@{!viewmodel.isUvcSource &amp;&amp; !viewmodel.isScreenSource &amp;&amp; (viewmodel.activeRtmpIndex == null || viewmodel.activeRtmpIndex == 1)}" />
 
@@ -222,7 +234,7 @@
                     android:id="@+id/rtmpSrvrButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="RTMP SRVR"
+                    android:text="@string/rtmp_server_button_label"
                     android:backgroundTint="@color/button_gray"
                     app:goneUnless="@{!viewmodel.isUvcSource &amp;&amp; !viewmodel.isScreenSource}" />
 
@@ -230,7 +242,7 @@
                     android:id="@+id/toggleUvcButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="USB SRC"
+                    android:text="@string/uvc_source_button_label"
                     android:minWidth="50dp"
                     android:backgroundTint='@{viewmodel.isUvcSource ? @color/active_button_green : @color/button_gray}'
                     app:goneUnless="@{!viewmodel.isRtmpSource &amp;&amp; !viewmodel.isScreenSource}" />
@@ -239,7 +251,7 @@
                     android:id="@+id/uvcTestButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="USB SRC ⚙️"
+                    android:text="@string/uvc_test_button_label"
                     android:backgroundTint="@color/button_gray"
                     app:goneUnless="@{!viewmodel.isRtmpSource &amp;&amp; !viewmodel.isUvcSource &amp;&amp; !viewmodel.isScreenSource}" />
 
@@ -247,7 +259,7 @@
                     android:id="@+id/toggleScreenButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="SCREEN"
+                    android:text="@string/screen_source_button_label"
                     android:minWidth="50dp"
                     android:backgroundTint='@{viewmodel.isScreenSource ? @color/active_button_green : @color/button_gray}'
                     app:goneUnless="@{!viewmodel.isRtmpSource &amp;&amp; !viewmodel.isUvcSource}" />
@@ -256,7 +268,7 @@
                     android:id="@+id/monitorAudioButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="MONITOR &#x1F3A4;"
+                    android:text="@string/monitor_audio_button_label"
                     android:backgroundTint='@{viewmodel.isMonitorAudioOn ? @color/active_button_green : @color/button_gray}' />
 
                 <Button
@@ -264,7 +276,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:minWidth="50dp"
-                    android:text="&#x1F3A4;"
+                    android:text="@string/bluetooth_audio_button_label"
                     android:drawableStart="@drawable/ic_bluetooth"
                     android:onClick="@{() -> viewmodel.setUseBluetoothMic(!viewmodel.useBluetoothMic.getValue())}"
                     android:backgroundTint='@{viewmodel.useBluetoothMic.getValue() ? @color/active_button_green : @color/button_gray}'
@@ -274,7 +286,7 @@
                     android:id="@+id/systemAudioToggleButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="AUDIO OUT"
+                    android:text="@string/system_audio_button_label"
                     android:backgroundTint="@color/button_gray"
                     app:goneUnless="@{!viewmodel.isRtmpSource}" />
 
@@ -282,7 +294,7 @@
                     android:id="@+id/audioDebugToggleButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="AUDIO SRC"
+                    android:text="@string/audio_source_button_label"
                     android:backgroundTint='@{viewmodel.isAudioDebugOverlayVisible ? @color/active_button_green : @color/button_gray}'
                     app:goneUnless="@{!viewmodel.isRtmpSource}" />
 
@@ -290,7 +302,7 @@
                     android:id="@+id/srtlaStatsButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="SRTLA STATS"
+                    android:text="@string/srtla_stats_button_label"
                     android:backgroundTint="@color/button_gray"
                     app:goneUnless="@{viewmodel.isSrtlaEndpoint}" />
 
@@ -384,6 +396,7 @@
                 android:textSize="14sp"
                 android:text='@{viewmodel.scoStateLiveData != null ? ("SCO: " + viewmodel.scoStateLiveData) : "SCO: unknown"}'
                 android:paddingStart="6dp"
+                android:paddingEnd="6dp"
                 android:visibility="gone" />
 
         </LinearLayout>
@@ -562,5 +575,6 @@
             </LinearLayout>
 
         </ScrollView>
+        </androidx.constraintlayout.widget.ConstraintLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 </layout>

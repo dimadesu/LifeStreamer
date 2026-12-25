@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:app="http://schemas.android.com/apk/res-auto"
+  android:id="@+id/help_scroll_view"
   android:layout_width="match_parent"
   android:layout_height="match_parent"
-  android:fillViewport="true"
-  android:fitsSystemWindows="true">
+  android:fillViewport="true">
 
   <LinearLayout
     android:layout_width="match_parent"
@@ -16,7 +16,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="How to use SRT as source"
+      android:text="@string/activity_srt_help_text_01"
       android:textSize="28sp"
       android:textStyle="bold"
       android:paddingBottom="16dp" />
@@ -24,7 +24,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="What is SRT source?"
+      android:text="@string/activity_srt_help_text_02"
       android:textSize="20sp"
       android:textStyle="bold"
       android:paddingTop="8dp"
@@ -33,7 +33,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="SRT (Secure Reliable Transport) as source allows you to use an SRT stream as a video and audio source instead of the device camera and microphone. SRT is a modern streaming protocol that provides low latency and reliable delivery over unpredictable networks."
+      android:text="@string/activity_srt_help_text_03"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:paddingBottom="16dp" />
@@ -41,7 +41,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="How to configure SRT URL"
+      android:text="@string/activity_srt_help_text_04"
       android:textSize="20sp"
       android:textStyle="bold"
       android:paddingTop="8dp"
@@ -50,7 +50,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="You can enter an SRT URL on the settings screen into RTMP source URL field. The app will automatically detect that it is an SRT URL and use the SRT protocol.\n\nSRT URL format:\nsrt://hostname:port?streamid=your_stream_id\n\nMediaMTX server example:\nsrt://localhost:8890?streamid=read:mystream\n\nsrt-live-transmit example:\nsrt://localhost:10000"
+      android:text="@string/activity_srt_help_text_05"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:paddingBottom="16dp" />
@@ -58,7 +58,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="Caller mode only"
+      android:text="@string/activity_srt_help_text_06"
       android:textSize="20sp"
       android:textStyle="bold"
       android:paddingTop="8dp"
@@ -67,7 +67,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="The LifeStreamer app connects to SRT servers in caller mode only. This means the SRT server must be running and listening for connections before you try to connect from LifeStreamer."
+      android:text="@string/activity_srt_help_text_07"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:paddingBottom="16dp" />
@@ -75,7 +75,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="SRT source UI = RTMP source UI"
+      android:text="@string/activity_srt_help_text_08"
       android:textSize="20sp"
       android:textStyle="bold"
       android:paddingTop="8dp"
@@ -84,7 +84,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="For now SRT source will use the same UI as RTMP source. So it will say RTMP in place of SRT everywhere."
+      android:text="@string/activity_srt_help_text_09"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:paddingBottom="16dp" />
@@ -92,7 +92,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="How to run SRT server on Android"
+      android:text="@string/activity_srt_help_text_10"
       android:textSize="20sp"
       android:textStyle="bold"
       android:paddingTop="8dp"
@@ -101,7 +101,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="You can run a server like MediaMTX in Termux. It's a bit advanced. Check the video how to set it up here: https://youtu.be/5H0AZca3nk4?si=yaAxqQ5-FW5GnKpq&amp;t=310"
+      android:text="@string/activity_srt_help_text_11"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:autoLink="web"
@@ -111,7 +111,7 @@
     <TextView
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:text="You can also try using srt-live-transmit tool in Termux. Research how to install it. Run this in Termux when you have it installed:\n\n# Receive SRT on port 9000 and output on port 10000\nsrt-live-transmit srt://:9000 srt://:10000"
+      android:text="@string/activity_srt_help_text_12"
       android:textSize="16sp"
       android:lineSpacingMultiplier="1.2"
       android:paddingBottom="16dp" />

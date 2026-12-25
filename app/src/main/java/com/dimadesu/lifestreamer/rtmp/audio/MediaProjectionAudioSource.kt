@@ -9,6 +9,7 @@ import android.media.projection.MediaProjection
 import android.os.Build
 import android.os.Process
 import androidx.annotation.RequiresApi
+import androidx.annotation.RequiresPermission
 import io.github.thibaultbee.streampack.core.elements.sources.audio.AudioSourceConfig
 import io.github.thibaultbee.streampack.core.elements.interfaces.Releasable
 import io.github.thibaultbee.streampack.core.elements.sources.audio.IAudioSource
@@ -31,6 +32,7 @@ class MediaProjectionAudioSource(
 ) : AudioRecordSource(), Releasable, IMediaProjectionSource {
 
     // let AudioRecordSource.configure handle buffer sizing and processor setup
+    @RequiresPermission(android.Manifest.permission.RECORD_AUDIO)
     override fun buildAudioRecord(config: AudioSourceConfig, bufferSize: Int): AudioRecord {
         val audioFormat = AudioFormat.Builder()
             .setEncoding(config.byteFormat)
