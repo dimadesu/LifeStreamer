@@ -3,7 +3,7 @@ package com.dimadesu.lifestreamer.rtmp
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.C
-import androidx.media3.common.Timeline
+import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -12,6 +12,7 @@ import androidx.media3.exoplayer.analytics.PlayerId
 import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.SinglePeriodTimeline
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import com.dimadesu.lifestreamer.ui.main.RtmpSourceSwitchHelper
 import org.junit.Assert.assertEquals
@@ -25,13 +26,22 @@ import java.net.SocketTimeoutException
 @OptIn(UnstableApi::class)
 class RtmpSourceSwitchHelperTest {
 
+    private val remoteLiveTimeline = SinglePeriodTimeline(
+        C.TIME_UNSET,
+        /* isSeekable = */ false,
+        /* isDynamic = */ true,
+        /* useLiveConfiguration = */ false,
+        /* manifest = */ null,
+        MediaItem.EMPTY
+    )
+
     private fun loadControlParameters(
         bufferedMs: Long,
         rebuffering: Boolean
     ): LoadControl.Parameters = LoadControl.Parameters(
         PlayerId.UNSET,
-        Timeline.EMPTY,
-        MediaSource.MediaPeriodId(Any()),
+        remoteLiveTimeline,
+        MediaSource.MediaPeriodId(remoteLiveTimeline.getUidOfPeriod(0)),
         0L,
         bufferedMs * 1_000L,
         1.0f,
@@ -101,7 +111,12 @@ class RtmpSourceSwitchHelperTest {
         assertEquals(0, policy.getMinimumLoadableRetryCount(C.DATA_TYPE_MEDIA))
         assertEquals(0, policy.getMinimumLoadableRetryCount(C.DATA_TYPE_MEDIA_PROGRESSIVE_LIVE))
 
-        val eventInfo = LoadEventInfo(1L, dummyDataSpec(), Uri.EMPTY, emptyMap(), 0L, 0L, 0L)
+        val eventInfo = LoadEventInfo.Builder(1L, dummyDataSpec(), 0L)
+            .setUri(Uri.EMPTY)
+            .setResponseHeaders(emptyMap())
+            .setLoadDurationMs(0L)
+            .setBytesLoaded(0L)
+            .build()
         val mediaLoadData = MediaLoadData(C.DATA_TYPE_MEDIA)
 
         assertEquals(
