@@ -115,35 +115,41 @@ dependencies {
 
 // Custom APK and AAB output names - create copy so Android Studio can still locate original
 afterEvaluate {
+    val versionName = android.defaultConfig.versionName
+    val injectedDir = providers.gradleProperty("android.injected.apk.location").orNull
+    val appProjectDir = layout.projectDirectory.asFile
+    val buildDirProvider = layout.buildDirectory
+
+    val apkCandidates = listOfNotNull(
+        injectedDir?.let { File(it, "release/app-release.apk") },
+        injectedDir?.let { File(it, "app-release.apk") },
+        File(appProjectDir, "release/app-release.apk"),
+    )
     tasks.named("assembleRelease").configure {
+        val buildApkProvider = buildDirProvider.file("outputs/apk/release/app-release.apk")
+        val newName = "LifeStreamer-v${versionName}-release.apk"
         doLast {
-            val newName = "LifeStreamer-v${android.defaultConfig.versionName}-release.apk"
-            val injectedDir = project.findProperty("android.injected.apk.location")?.toString()
-            listOfNotNull(
-                injectedDir?.let { file("$it/release/app-release.apk") },
-                injectedDir?.let { file("$it/app-release.apk") },
-                file("${projectDir}/release/app-release.apk"),
-                file("${layout.buildDirectory.get()}/outputs/apk/release/app-release.apk"),
-            ).distinct().forEach { originalApk ->
+            (apkCandidates + buildApkProvider.get().asFile).distinct().forEach { originalApk ->
                 if (originalApk.exists()) {
-                    val newFile = File(originalApk.parent, newName)
+                    val newFile = File(originalApk.parentFile, newName)
                     Files.copy(originalApk.toPath(), newFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
                 }
             }
         }
     }
+
+    val bundleCandidates = listOfNotNull(
+        injectedDir?.let { File(it, "release/app-release.aab") },
+        injectedDir?.let { File(it, "app-release.aab") },
+        File(appProjectDir, "release/app-release.aab"),
+    )
     tasks.named("bundleRelease").configure {
+        val buildBundleProvider = buildDirProvider.file("outputs/bundle/release/app-release.aab")
+        val newName = "LifeStreamer-v${versionName}-release.aab"
         doLast {
-            val newName = "LifeStreamer-v${android.defaultConfig.versionName}-release.aab"
-            val injectedDir = project.findProperty("android.injected.apk.location")?.toString()
-            listOfNotNull(
-                injectedDir?.let { file("$it/release/app-release.aab") },
-                injectedDir?.let { file("$it/app-release.aab") },
-                file("${projectDir}/release/app-release.aab"),
-                file("${layout.buildDirectory.get()}/outputs/bundle/release/app-release.aab"),
-            ).distinct().forEach { originalBundle ->
+            (bundleCandidates + buildBundleProvider.get().asFile).distinct().forEach { originalBundle ->
                 if (originalBundle.exists()) {
-                    val newFile = File(originalBundle.parent, newName)
+                    val newFile = File(originalBundle.parentFile, newName)
                     Files.copy(originalBundle.toPath(), newFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
                 }
             }
