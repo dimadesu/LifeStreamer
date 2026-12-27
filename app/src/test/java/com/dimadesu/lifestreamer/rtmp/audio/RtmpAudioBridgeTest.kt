@@ -8,6 +8,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.AudioProcessor.AudioFormat as Media3AudioFormat
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioSink
@@ -243,7 +244,7 @@ class RtmpAudioBridgeTest {
         // Active stream pushes 100ms of stereo PCM
         val activeTap = bridge.createTapAudioProcessor(startStaged = false)
         activeTap.configure(Media3AudioFormat(sampleRate, 2, C.ENCODING_PCM_16BIT))
-        activeTap.flush()
+        activeTap.flush(AudioProcessor.StreamMetadata.DEFAULT)
         val activeFrames = 4800 // 100ms
         val activeBuf = ByteBuffer.allocateDirect(activeFrames * 4).order(ByteOrder.LITTLE_ENDIAN)
         for (f in 0 until activeFrames) {
@@ -258,7 +259,7 @@ class RtmpAudioBridgeTest {
         // Warming-up RTMP stream pushes 180ms of mono PCM while staged
         val stagedTap = bridge.createTapAudioProcessor(startStaged = true)
         stagedTap.configure(Media3AudioFormat(sampleRate, 1, C.ENCODING_PCM_16BIT))
-        stagedTap.flush()
+        stagedTap.flush(AudioProcessor.StreamMetadata.DEFAULT)
         val stagedFrames = 8640 // 180ms
         val stagedBuf = ByteBuffer.allocateDirect(stagedFrames * 2).order(ByteOrder.LITTLE_ENDIAN)
         for (f in 0 until stagedFrames) {
@@ -302,7 +303,7 @@ class RtmpAudioBridgeTest {
         // Abandoned staged tap reset without promotion cannot disturb live stream or promote later
         val abandonedTap = bridge.createTapAudioProcessor(startStaged = true)
         abandonedTap.configure(Media3AudioFormat(sampleRate, 2, C.ENCODING_PCM_16BIT))
-        abandonedTap.flush()
+        abandonedTap.flush(AudioProcessor.StreamMetadata.DEFAULT)
         val abandonedBuf = ByteBuffer.allocateDirect(4800 * 4).order(ByteOrder.LITTLE_ENDIAN)
         abandonedBuf.limit(4800 * 4)
         abandonedTap.queueInput(abandonedBuf)
@@ -313,7 +314,7 @@ class RtmpAudioBridgeTest {
         // Oversized staged pre-fill (280ms) trims down to DEFAULT_TARGET_BUFFER_MS (235ms) on promotion
         val oversizedStagedTap = bridge.createTapAudioProcessor(startStaged = true)
         oversizedStagedTap.configure(Media3AudioFormat(sampleRate, 2, C.ENCODING_PCM_16BIT))
-        oversizedStagedTap.flush()
+        oversizedStagedTap.flush(AudioProcessor.StreamMetadata.DEFAULT)
         val oversizedFrames = 13440 // 280ms
         val oversizedBuf = ByteBuffer.allocateDirect(oversizedFrames * 4).order(ByteOrder.LITTLE_ENDIAN)
         for (f in 0 until oversizedFrames) {
@@ -437,9 +438,9 @@ class RtmpAudioBridgeTest {
             .setChannelCount(2)
             .setPcmEncoding(C.ENCODING_PCM_16BIT)
             .build()
-        wrappedSink.configure(pcmFormat, 0, null)
+        wrappedSink.configure(AudioSink.AudioSinkConfig.Builder(pcmFormat).build())
         tap.configure(Media3AudioFormat(sampleRate, 2, C.ENCODING_PCM_16BIT))
-        tap.flush()
+        tap.flush(AudioProcessor.StreamMetadata.DEFAULT)
 
         fun feedChunk(ptsUs: Long, sampleVal: Short = 4000, acceptInSink: Boolean = true) {
             val frames = 960 // 20ms
@@ -493,7 +494,7 @@ class RtmpAudioBridgeTest {
 
         // Simulate route change / flush to Bluetooth A2DP with 430ms lag
         wrappedSink.flush()
-        tap.flush()
+        tap.flush(AudioProcessor.StreamMetadata.DEFAULT)
         val btStartPtsUs = 10_000_000L
         fakeDelegate.currentPositionUs = btStartPtsUs
         for (i in 0 until 12) {
@@ -545,9 +546,9 @@ class RtmpAudioBridgeTest {
             .setChannelCount(2)
             .setPcmEncoding(C.ENCODING_PCM_16BIT)
             .build()
-        wrappedSink.configure(pcm441Format, 0, null)
+        wrappedSink.configure(AudioSink.AudioSinkConfig.Builder(pcm441Format).build())
         tap.configure(Media3AudioFormat(44100, 2, C.ENCODING_PCM_16BIT))
-        tap.flush()
+        tap.flush(AudioProcessor.StreamMetadata.DEFAULT)
         wrappedSink.play()
 
         val chunkFrames = 882 // 20ms at 44.1 kHz
@@ -586,9 +587,9 @@ class RtmpAudioBridgeTest {
             .setChannelCount(2)
             .setPcmEncoding(C.ENCODING_PCM_16BIT)
             .build()
-        sink.configure(pcmFormat, 0, null)
+        sink.configure(AudioSink.AudioSinkConfig.Builder(pcmFormat).build())
         tap.configure(Media3AudioFormat(48000, 2, C.ENCODING_PCM_16BIT))
-        tap.flush()
+        tap.flush(AudioProcessor.StreamMetadata.DEFAULT)
         sink.play()
         delegate.onHandleAccepted = { tap.queueInput(it) }
 
@@ -632,9 +633,9 @@ class RtmpAudioBridgeTest {
             .setChannelCount(2)
             .setPcmEncoding(C.ENCODING_PCM_16BIT)
             .build()
-        oldSink.configure(pcmFormat, 0, null)
+        oldSink.configure(AudioSink.AudioSinkConfig.Builder(pcmFormat).build())
         oldTap.configure(Media3AudioFormat(48000, 2, C.ENCODING_PCM_16BIT))
-        oldTap.flush()
+        oldTap.flush(AudioProcessor.StreamMetadata.DEFAULT)
         oldSink.play()
 
         // Establish baseline on old sink
@@ -647,7 +648,7 @@ class RtmpAudioBridgeTest {
         val newSession = bridge.createTapSession(startStaged = true)
         val newTap = newSession.audioProcessor
         newTap.configure(Media3AudioFormat(48000, 2, C.ENCODING_PCM_16BIT))
-        newTap.flush()
+        newTap.flush(AudioProcessor.StreamMetadata.DEFAULT)
         bridge.promotePendingTap()
         assertEquals(RtmpAudioBridgeCore.DEFAULT_TARGET_BUFFER_MS, bridge.targetBufferDurationMs())
 
@@ -677,7 +678,7 @@ class RtmpAudioBridgeTest {
 
         override fun getCurrentPositionUs(sourceEnded: Boolean): Long = currentPositionUs
 
-        override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) {}
+        override fun configure(config: AudioSink.AudioSinkConfig) {}
 
         override fun play() {}
 

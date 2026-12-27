@@ -12,6 +12,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioTrackBufferSizeProvider
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -104,15 +105,16 @@ internal object RtmpSourceSwitchHelper {
                     enableAudioTrackPlaybackParams: Boolean
                 ): AudioSink {
                     val bufferSizeProvider = DefaultAudioTrackBufferSizeProvider.Builder()
-                        .setMinPcmBufferDurationUs(150_000)
-                        .setMaxPcmBufferDurationUs(180_000)
-                        .setPcmBufferMultiplicationFactor(2)
+                        .setTargetPcmBufferDurationUs(160_000)
+                        .build()
+                    val audioOutputProvider = AudioTrackAudioOutputProvider.Builder(context)
+                        .setAudioTrackBufferSizeProvider(bufferSizeProvider)
                         .build()
                     val tapSession = RtmpAudioBridge.createTapSession(startStaged = true)
                     val defaultSink = DefaultAudioSink.Builder(context)
                         .setEnableFloatOutput(enableFloatOutput)
-                        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                        .setAudioTrackBufferSizeProvider(bufferSizeProvider)
+                        .setEnableAudioOutputPlaybackParameters(enableAudioTrackPlaybackParams)
+                        .setAudioOutputProvider(audioOutputProvider)
                         .setAudioProcessors(arrayOf(tapSession.audioProcessor))
                         .build()
                     return tapSession.wrapAudioSink(defaultSink)

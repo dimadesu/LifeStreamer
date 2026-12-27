@@ -450,7 +450,7 @@ open class RtmpAudioBridgeCore {
             if (currentFormat.encoding != C.ENCODING_PCM_16BIT) {
                 val toInt16 = ToInt16PcmAudioProcessor()
                 currentFormat = toInt16.configure(currentFormat)
-                toInt16.flush()
+                toInt16.flush(AudioProcessor.StreamMetadata.DEFAULT)
                 if (toInt16.isActive()) {
                     chain.add(toInt16)
                 }
@@ -460,7 +460,7 @@ open class RtmpAudioBridgeCore {
             if (currentFormat.channelCount != outChannels) {
                 val channelMixer = Pcm16ChannelMixingProcessor(outChannels)
                 currentFormat = channelMixer.configure(currentFormat)
-                channelMixer.flush()
+                channelMixer.flush(AudioProcessor.StreamMetadata.DEFAULT)
                 if (channelMixer.isActive()) {
                     chain.add(channelMixer)
                 }
@@ -471,7 +471,7 @@ open class RtmpAudioBridgeCore {
                 val sonic = SonicAudioProcessor()
                 sonic.setOutputSampleRateHz(outRate)
                 currentFormat = sonic.configure(currentFormat)
-                sonic.flush()
+                sonic.flush(AudioProcessor.StreamMetadata.DEFAULT)
                 if (sonic.isActive()) {
                     chain.add(sonic)
                 }
@@ -827,12 +827,9 @@ open class RtmpAudioBridgeCore {
             })
         }
 
-        override fun configure(
-            inputFormat: Format,
-            specifiedBufferSize: Int,
-            outputChannels: IntArray?
-        ) {
+        override fun configure(config: AudioSink.AudioSinkConfig) {
             resetAdvancingBaseline()
+            val inputFormat = config.format
             val isLinearPcm = inputFormat.sampleMimeType == null ||
                 MimeTypes.AUDIO_RAW == inputFormat.sampleMimeType
             val encoding = if (inputFormat.pcmEncoding != Format.NO_VALUE) {
@@ -848,7 +845,7 @@ open class RtmpAudioBridgeCore {
                 configuredSampleRate = 0
                 inputBytesPerFrame = 0
             }
-            super.configure(inputFormat, specifiedBufferSize, outputChannels)
+            super.configure(config)
         }
 
         override fun play() {
@@ -1049,7 +1046,7 @@ open class RtmpAudioBridgeCore {
             }
         }
 
-        override fun onFlush() {
+        override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
             synchronized(stagingLock) {
                 stagedBuffers.clear()
                 stagedBytes = 0
